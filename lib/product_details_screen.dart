@@ -236,9 +236,8 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                             content: Text(
-                              '${widget.product['name']} added to cart!',
+                              'Added $quantity ${quantity == 1 ? "item" : "items"} to cart',
                             ),
-                            backgroundColor: const Color(0xFF3D7BFF),
                           ),
                         );
                       }
