@@ -51,32 +51,28 @@ class _HomeScreenState extends State<HomeScreen> {
       'name': 'GeForce RTX 5070',
       'brand': 'NVIDIA',
       'price': 2899.00,
-      'icon': Icons.memory,
-      'color': Colors.green,
+      'image': 'assets/images/GeForce RTX 5070.png',
       'category': 'GPU',
     },
     {
       'name': 'Ryzen 7 9800X3D',
       'brand': 'AMD',
       'price': 2199.00,
-      'icon': Icons.developer_board,
-      'color': Colors.red,
+      'image': 'assets/images/AMD Ryzen 7 9800X3D.png',
       'category': 'CPU',
     },
     {
       'name': 'Vengeance DDR5 32GB',
       'brand': 'Corsair',
       'price': 599.00,
-      'icon': Icons.storage,
-      'color': Colors.blue,
+      'image': 'assets/images/Vengeance-RGB-DDR5.png',
       'category': 'RAM',
     },
     {
       'name': 'Samsung 990 PRO 2TB',
       'brand': 'Samsung',
       'price': 799.00,
-      'icon': Icons.sd_storage,
-      'color': Colors.purple,
+      'image': 'assets/images/SamSung 990 Pro 2TB SSD.png',
       'category': 'Storage',
     },
   ];
@@ -355,11 +351,26 @@ class ProductCard extends StatelessWidget {
         children: [
           Expanded(
             child: Center(
-              child: Icon(
-                product['icon'] as IconData,
-                size: 65,
-                color: product['color'] as Color,
-              ),
+              child: product['image'] is String &&
+                      (product['image'] as String).isNotEmpty
+                  ? Image.asset(
+                      product['image'] as String,
+                      height: 120,
+                      width: 120,
+                      fit: BoxFit.contain,
+                      errorBuilder: (context, error, stackTrace) {
+                        return const Icon(
+                          Icons.image_not_supported,
+                          size: 50,
+                          color: Colors.white54,
+                        );
+                      },
+                    )
+                  : const Icon(
+                      Icons.image_not_supported,
+                      size: 50,
+                      color: Colors.white54,
+                    ),
             ),
           ),
           Text(
