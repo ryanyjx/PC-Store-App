@@ -73,8 +73,12 @@ class _ProductsScreenState extends State<ProductsScreen> {
       appBar: AppBar(
         backgroundColor: const Color(0xFF0D1117),
         title: const Text(
-          'Products',
-          style: TextStyle(fontWeight: FontWeight.bold),
+          'Find Products',
+          style: TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.bold,
+            letterSpacing: 1.0,
+          ),
         ),
       ),
       body: SingleChildScrollView(
@@ -82,13 +86,6 @@ class _ProductsScreenState extends State<ProductsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Find Products',
-              style: TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
             const SizedBox(height: 16),
 
             // Search bar
@@ -239,25 +236,15 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
             const SizedBox(height: 20),
 
-            // Product results
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  'Products',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                  ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: Text(
+                '${filteredProducts.length} products found',
+                style: const TextStyle(
+                  color: Colors.grey,
+                  fontSize: 12,
                 ),
-                Text(
-                  '${filteredProducts.length} products found',
-                  style: const TextStyle(
-                    color: Colors.grey,
-                    fontSize: 12,
-                  ),
-                ),
-              ],
+              ),
             ),
 
             const SizedBox(height: 16),

@@ -34,7 +34,10 @@ class _CartScreenState extends State<CartScreen> {
         backgroundColor: const Color(0xFF0D1117),
         title: const Text(
           'My Cart',
-          style: TextStyle(fontWeight: FontWeight.bold),
+          style: TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.bold,
+          ),
         ),
       ),
       body: widget.cartItems.isEmpty
