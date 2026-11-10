@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'product_details_screen.dart';
 
 void main() {
   runApp(const PCStoreApp());
@@ -49,7 +50,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final List<Map<String, dynamic>> products = [
     {
       'name': 'GeForce RTX 5070',
-      'brand': 'NVIDIA',
+      'brand': 'MSI',
       'price': 2899.00,
       'image': 'assets/images/MSI GeForce RTX 5070 Gaming Trio White.png',
       'category': 'GPU',
@@ -340,66 +341,79 @@ class ProductCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1A2230),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Center(
-              child: product['image'] is String &&
-                      (product['image'] as String).isNotEmpty
-                  ? Image.asset(
-                      product['image'] as String,
-                      height: 120,
-                      width: 120,
-                      fit: BoxFit.contain,
-                      errorBuilder: (context, error, stackTrace) {
-                        return const Icon(
-                          Icons.image_not_supported,
-                          size: 50,
-                          color: Colors.white54,
-                        );
-                      },
-                    )
-                  : const Icon(
-                      Icons.image_not_supported,
-                      size: 50,
-                      color: Colors.white54,
-                    ),
+    return InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => ProductDetailsScreen(
+              product: product,
             ),
           ),
-          Text(
-            product['brand'] as String,
-            style: TextStyle(
-              color: Colors.grey[400],
-              fontSize: 12,
+        );
+      },
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: const Color(0xFF1A2230),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Center(
+                child: product['image'] is String &&
+                        (product['image'] as String).isNotEmpty
+                    ? Image.asset(
+                        product['image'] as String,
+                        height: 120,
+                        width: 120,
+                        fit: BoxFit.contain,
+                        errorBuilder: (context, error, stackTrace) {
+                          return const Icon(
+                            Icons.image_not_supported,
+                            size: 50,
+                            color: Colors.white54,
+                          );
+                        },
+                      )
+                    : const Icon(
+                        Icons.image_not_supported,
+                        size: 50,
+                        color: Colors.white54,
+                      ),
+              ),
             ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            product['name'] as String,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontWeight: FontWeight.bold,
-              fontSize: 14,
+            Text(
+              product['brand'] as String,
+              style: TextStyle(
+                color: Colors.grey[400],
+                fontSize: 12,
+              ),
             ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'RM ${(product['price'] as double).toStringAsFixed(2)}',
-            style: const TextStyle(
-              color: Color(0xFF3D7BFF),
-              fontSize: 15,
-              fontWeight: FontWeight.bold,
+            const SizedBox(height: 4),
+            Text(
+              product['name'] as String,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 14,
+              ),
             ),
-          ),
-        ],
+            const SizedBox(height: 8),
+            Text(
+              'RM ${(product['price'] as num).toStringAsFixed(2)}',
+              style: const TextStyle(
+                color: Color(0xFF3D7BFF),
+                fontSize: 15,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
