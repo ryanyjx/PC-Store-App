@@ -58,7 +58,7 @@ class _HomeScreenState extends State<HomeScreen> {
       'name': 'Ryzen 7 9800X3D',
       'brand': 'AMD',
       'price': 2199.00,
-      'image': 'assets/images/AMD Ryzen 7 9800X3D.png',
+      'image': 'assets/images/AMD_Ryzen_7_9800X3D.png',
       'category': 'CPU',
     },
     {
@@ -72,7 +72,7 @@ class _HomeScreenState extends State<HomeScreen> {
       'name': 'Samsung 990 PRO 2TB',
       'brand': 'Samsung',
       'price': 799.00,
-      'image': 'assets/images/SamSung 990 Pro 2TB SSD.png',
+      'image': 'assets/images/SamSung_990_Pro_2TB_SSD.png',
       'category': 'Storage',
     },
   ];
