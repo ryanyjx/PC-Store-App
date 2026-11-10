@@ -35,6 +35,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int selectedIndex = 0;
+  String selectedCategory = 'All';
 
   final List<String> categories = [
     'All',
@@ -52,6 +53,7 @@ class _HomeScreenState extends State<HomeScreen> {
       'price': 2899.00,
       'icon': Icons.memory,
       'color': Colors.green,
+      'category': 'GPU',
     },
     {
       'name': 'Ryzen 7 9800X3D',
@@ -59,6 +61,7 @@ class _HomeScreenState extends State<HomeScreen> {
       'price': 2199.00,
       'icon': Icons.developer_board,
       'color': Colors.red,
+      'category': 'CPU',
     },
     {
       'name': 'Vengeance DDR5 32GB',
@@ -66,6 +69,7 @@ class _HomeScreenState extends State<HomeScreen> {
       'price': 599.00,
       'icon': Icons.storage,
       'color': Colors.blue,
+      'category': 'RAM',
     },
     {
       'name': 'Samsung 990 PRO 2TB',
@@ -73,11 +77,17 @@ class _HomeScreenState extends State<HomeScreen> {
       'price': 799.00,
       'icon': Icons.sd_storage,
       'color': Colors.purple,
+      'category': 'Storage',
     },
   ];
 
   @override
   Widget build(BuildContext context) {
+    final filteredProducts = selectedCategory == 'All'
+        ? products
+        : products
+            .where((product) => product['category'] == selectedCategory)
+            .toList();
     return Scaffold(
       appBar: AppBar(
         backgroundColor: const Color(0xFF0D1117),
@@ -218,21 +228,28 @@ class _HomeScreenState extends State<HomeScreen> {
                 itemCount: categories.length,
                 separatorBuilder: (context, index) => const SizedBox(width: 10),
                 itemBuilder: (context, index) {
-                  return Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 18,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
-                      color: index == 0
-                          ? const Color(0xFF3D7BFF)
-                          : const Color(0xFF1A2230),
-                      borderRadius: BorderRadius.circular(22),
-                    ),
-                    child: Text(
-                      categories[index],
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w600,
+                  return GestureDetector(
+                    onTap: () {
+                      setState(() {
+                        selectedCategory = categories[index];
+                      });
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: selectedCategory == categories[index]
+                            ? const Color(0xFF3D7BFF)
+                            : const Color(0xFF1A2230),
+                        borderRadius: BorderRadius.circular(22),
+                      ),
+                      child: Text(
+                        categories[index],
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   );
@@ -268,7 +285,7 @@ class _HomeScreenState extends State<HomeScreen> {
             GridView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              itemCount: products.length,
+              itemCount: filteredProducts.length,
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 2,
                 crossAxisSpacing: 12,
@@ -276,7 +293,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 childAspectRatio: 0.78,
               ),
               itemBuilder: (context, index) {
-                final product = products[index];
+                final product = filteredProducts[index];
 
                 return ProductCard(product: product);
               },
