@@ -39,7 +39,6 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int selectedIndex = 0;
-  String selectedCategory = 'All';
   List<Map<String, dynamic>> cartItems = [];
 
   int get cartItemCount {
@@ -51,15 +50,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return count;
   }
-
-  final List<String> categories = [
-    'All',
-    'CPU',
-    'GPU',
-    'RAM',
-    'Storage',
-    'Motherboard',
-  ];
 
   final List<Map<String, dynamic>> products = [
     {
@@ -123,11 +113,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final filteredProducts = selectedCategory == 'All'
-        ? products
-        : products
-            .where((product) => product['category'] == selectedCategory)
-            .toList();
+    final displayedProducts = products;
     return Scaffold(
       appBar: selectedIndex == 2
           ? null
@@ -238,56 +224,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
                   const SizedBox(height: 28),
 
-                  // Categories
-                  const Text(
-                    'Categories',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-
-                  const SizedBox(height: 14),
-
-                  SizedBox(
-                    height: 42,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: categories.length,
-                      separatorBuilder: (context, index) =>
-                          const SizedBox(width: 10),
-                      itemBuilder: (context, index) {
-                        return GestureDetector(
-                          onTap: () {
-                            setState(() {
-                              selectedCategory = categories[index];
-                            });
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 18,
-                              vertical: 10,
-                            ),
-                            decoration: BoxDecoration(
-                              color: selectedCategory == categories[index]
-                                  ? const Color(0xFF3D7BFF)
-                                  : const Color(0xFF1A2230),
-                              borderRadius: BorderRadius.circular(22),
-                            ),
-                            child: Text(
-                              categories[index],
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-
-                  const SizedBox(height: 28),
-
                   // Featured products
                   const Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -314,7 +250,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   GridView.builder(
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
-                    itemCount: filteredProducts.length,
+                    itemCount: displayedProducts.length,
                     gridDelegate:
                         const SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: 2,
@@ -323,7 +259,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       childAspectRatio: 0.78,
                     ),
                     itemBuilder: (context, index) {
-                      final product = filteredProducts[index];
+                      final product = displayedProducts[index];
 
                       return ProductCard(
                         product: product,
