@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'product_details_screen.dart';
 import 'cart_screen.dart';
+import 'products_screen.dart';
 
 void main() {
   runApp(const PCStoreApp());
@@ -115,7 +116,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final displayedProducts = products;
     return Scaffold(
-      appBar: selectedIndex == 2
+      appBar: selectedIndex == 1 || selectedIndex == 2
           ? null
           : AppBar(
               backgroundColor: const Color(0xFF0D1117),
@@ -144,132 +145,137 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(width: 8),
               ],
             ),
-      body: selectedIndex == 2
-          ? CartScreen(cartItems: cartItems)
-          : SafeArea(
-              child: ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  const Text(
-                    'BUILD YOUR',
-                    style: TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const Text(
-                    'DREAM PC.',
-                    style: TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF3D7BFF),
-                    ),
-                  ),
+      body: selectedIndex == 1
+          ? ProductsScreen(
+              products: products,
+              onAddToCart: addToCart,
+            )
+          : selectedIndex == 2
+              ? CartScreen(cartItems: cartItems)
+              : SafeArea(
+                  child: ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: [
+                      const Text(
+                        'BUILD YOUR',
+                        style: TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const Text(
+                        'DREAM PC.',
+                        style: TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF3D7BFF),
+                        ),
+                      ),
 
-                  const SizedBox(height: 8),
+                      const SizedBox(height: 8),
 
-                  Text(
-                    'Find the perfect components for your setup.',
-                    style: TextStyle(
-                      color: Colors.grey[400],
-                      fontSize: 14,
-                    ),
-                  ),
+                      Text(
+                        'Find the perfect components for your setup.',
+                        style: TextStyle(
+                          color: Colors.grey[400],
+                          fontSize: 14,
+                        ),
+                      ),
 
-                  const SizedBox(height: 24),
+                      const SizedBox(height: 24),
 
-                  // Promotional banner
-                  Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [
-                          Color(0xFF1749A5),
-                          Color(0xFF3D7BFF),
+                      // Promotional banner
+                      Container(
+                        padding: const EdgeInsets.all(20),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [
+                              Color(0xFF1749A5),
+                              Color(0xFF3D7BFF),
+                            ],
+                          ),
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'UPGRADE YOUR SETUP',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 1.2,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            const Text(
+                              'POWER UP\nYOUR GAMING.',
+                              style: TextStyle(
+                                fontSize: 24,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            ElevatedButton(
+                              onPressed: () {},
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.white,
+                                foregroundColor: Colors.black,
+                              ),
+                              child: const Text('Shop Now'),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      const SizedBox(height: 28),
+
+                      // Featured products
+                      const Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Featured Products',
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          Text(
+                            'View All',
+                            style: TextStyle(
+                              color: Color(0xFF3D7BFF),
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                         ],
                       ),
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'UPGRADE YOUR SETUP',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 1.2,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        const Text(
-                          'POWER UP\nYOUR GAMING.',
-                          style: TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                        ElevatedButton(
-                          onPressed: () {},
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.white,
-                            foregroundColor: Colors.black,
-                          ),
-                          child: const Text('Shop Now'),
-                        ),
-                      ],
-                    ),
-                  ),
 
-                  const SizedBox(height: 28),
+                      const SizedBox(height: 16),
 
-                  // Featured products
-                  const Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'Featured Products',
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
+                      GridView.builder(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: displayedProducts.length,
+                        gridDelegate:
+                            const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2,
+                          crossAxisSpacing: 12,
+                          mainAxisSpacing: 12,
+                          childAspectRatio: 0.78,
                         ),
-                      ),
-                      Text(
-                        'View All',
-                        style: TextStyle(
-                          color: Color(0xFF3D7BFF),
-                          fontWeight: FontWeight.bold,
-                        ),
+                        itemBuilder: (context, index) {
+                          final product = displayedProducts[index];
+
+                          return ProductCard(
+                            product: product,
+                            onAddToCart: addToCart,
+                          );
+                        },
                       ),
                     ],
                   ),
-
-                  const SizedBox(height: 16),
-
-                  GridView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: displayedProducts.length,
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      crossAxisSpacing: 12,
-                      mainAxisSpacing: 12,
-                      childAspectRatio: 0.78,
-                    ),
-                    itemBuilder: (context, index) {
-                      final product = displayedProducts[index];
-
-                      return ProductCard(
-                        product: product,
-                        onAddToCart: addToCart,
-                      );
-                    },
-                  ),
-                ],
-              ),
-            ),
+                ),
       bottomNavigationBar: NavigationBar(
         backgroundColor: const Color(0xFF151C27),
         indicatorColor: const Color(0xFF263F70),
@@ -286,8 +292,9 @@ class _HomeScreenState extends State<HomeScreen> {
             label: 'Home',
           ),
           NavigationDestination(
-            icon: Icon(Icons.grid_view),
-            label: 'Categories',
+            icon: const Icon(Icons.grid_view),
+            selectedIcon: const Icon(Icons.grid_view),
+            label: 'Products',
           ),
           NavigationDestination(
             icon: Badge(
