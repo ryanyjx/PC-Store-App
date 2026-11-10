@@ -192,22 +192,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
                   const SizedBox(height: 24),
 
-                  // Search bar
-                  TextField(
-                    decoration: InputDecoration(
-                      hintText: 'Search PC components...',
-                      prefixIcon: const Icon(Icons.search),
-                      filled: true,
-                      fillColor: const Color(0xFF1A2230),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: BorderSide.none,
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 24),
-
                   // Promotional banner
                   Container(
                     padding: const EdgeInsets.all(20),
