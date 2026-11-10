@@ -1,5 +1,8 @@
+// ignore_for_file: prefer_const_constructors
+
 import 'package:flutter/material.dart';
 import 'product_details_screen.dart';
+import 'cart_screen.dart';
 
 void main() {
   runApp(const PCStoreApp());
@@ -37,6 +40,17 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int selectedIndex = 0;
   String selectedCategory = 'All';
+  List<Map<String, dynamic>> cartItems = [];
+
+  int get cartItemCount {
+    int count = 0;
+
+    for (final item in cartItems) {
+      count += item['quantity'] as int;
+    }
+
+    return count;
+  }
 
   final List<String> categories = [
     'All',
@@ -49,11 +63,14 @@ class _HomeScreenState extends State<HomeScreen> {
 
   final List<Map<String, dynamic>> products = [
     {
-      'name': 'GeForce RTX 5070',
+      'name': 'GeForce RTX 5070 Gaming Trio White',
       'brand': 'MSI',
       'price': 2899.00,
       'image': 'assets/images/MSI GeForce RTX 5070 Gaming Trio White.png',
+      'description':
+          'Powered by NVIDIA Blackwell architecture, the MSI GeForce RTX 5070 delivers excellent gaming performance with ray tracing, DLSS 4 and advanced graphics capabilities. Ideal for high-quality gaming and demanding creative workloads.',
       'category': 'GPU',
+      'stock': 10,
     },
     {
       'name': 'Ryzen 7 9800X3D',
@@ -61,6 +78,9 @@ class _HomeScreenState extends State<HomeScreen> {
       'price': 2199.00,
       'image': 'assets/images/AMD_Ryzen_7_9800X3D.png',
       'category': 'CPU',
+      'description':
+          'A powerful 8-core, 16-thread desktop processor featuring AMD 3D V-Cache technology. Designed for exceptional gaming performance, smooth multitasking and demanding applications.',
+      'stock': 15,
     },
     {
       'name': 'Vengeance DDR5 32GB',
@@ -68,6 +88,9 @@ class _HomeScreenState extends State<HomeScreen> {
       'price': 599.00,
       'image': 'assets/images/Vengeance-RGB-DDR5.png',
       'category': 'RAM',
+      'description':
+          'High-performance DDR5 memory designed for modern gaming PCs and demanding workloads. Offers fast data transfer speeds, improved efficiency and reliable multitasking performance.',
+      'stock': 20,
     },
     {
       'name': 'Samsung 990 PRO 2TB',
@@ -75,8 +98,28 @@ class _HomeScreenState extends State<HomeScreen> {
       'price': 799.00,
       'image': 'assets/images/SamSung_990_Pro_2TB_SSD.png',
       'category': 'Storage',
+      'description':
+          'A high-performance PCIe 4.0 NVMe SSD offering exceptional read and write speeds. Perfect for faster game loading, quick file transfers and responsive system performance, with 2TB of storage capacity.',
+      'stock': 15,
     },
   ];
+
+  void addToCart(Map<String, dynamic> product, int quantity) {
+    setState(() {
+      final existingIndex = cartItems.indexWhere(
+        (item) => item['product']['name'] == product['name'],
+      );
+
+      if (existingIndex != -1) {
+        cartItems[existingIndex]['quantity'] += quantity;
+      } else {
+        cartItems.add({
+          'product': product,
+          'quantity': quantity,
+        });
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -86,218 +129,227 @@ class _HomeScreenState extends State<HomeScreen> {
             .where((product) => product['category'] == selectedCategory)
             .toList();
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF0D1117),
-        title: const Row(
-          children: [
-            Icon(
-              Icons.computer,
-              color: Color(0xFF3D7BFF),
-              size: 28,
-            ),
-            SizedBox(width: 10),
-            Text(
-              'PC STORE',
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                letterSpacing: 1.5,
+      appBar: selectedIndex == 2
+          ? null
+          : AppBar(
+              backgroundColor: const Color(0xFF0D1117),
+              title: const Row(
+                children: [
+                  Icon(
+                    Icons.computer,
+                    color: Color(0xFF3D7BFF),
+                    size: 28,
+                  ),
+                  SizedBox(width: 10),
+                  Text(
+                    'PC STORE',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 1.5,
+                    ),
+                  ),
+                ],
               ),
-            ),
-          ],
-        ),
-        actions: [
-          IconButton(
-            onPressed: () {},
-            icon: const Icon(Icons.notifications_outlined),
-          ),
-          const SizedBox(width: 8),
-        ],
-      ),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            const Text(
-              'BUILD YOUR',
-              style: TextStyle(
-                fontSize: 28,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const Text(
-              'DREAM PC.',
-              style: TextStyle(
-                fontSize: 28,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF3D7BFF),
-              ),
-            ),
-
-            const SizedBox(height: 8),
-
-            Text(
-              'Find the perfect components for your setup.',
-              style: TextStyle(
-                color: Colors.grey[400],
-                fontSize: 14,
-              ),
-            ),
-
-            const SizedBox(height: 24),
-
-            // Search bar
-            TextField(
-              decoration: InputDecoration(
-                hintText: 'Search PC components...',
-                prefixIcon: const Icon(Icons.search),
-                filled: true,
-                fillColor: const Color(0xFF1A2230),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide.none,
+              actions: [
+                IconButton(
+                  onPressed: () {},
+                  icon: const Icon(Icons.notifications_outlined),
                 ),
-              ),
+                const SizedBox(width: 8),
+              ],
             ),
-
-            const SizedBox(height: 24),
-
-            // Promotional banner
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [
-                    Color(0xFF1749A5),
-                    Color(0xFF3D7BFF),
-                  ],
-                ),
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+      body: selectedIndex == 2
+          ? CartScreen(cartItems: cartItems)
+          : SafeArea(
+              child: ListView(
+                padding: const EdgeInsets.all(16),
                 children: [
                   const Text(
-                    'UPGRADE YOUR SETUP',
+                    'BUILD YOUR',
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: 28,
                       fontWeight: FontWeight.bold,
-                      letterSpacing: 1.2,
                     ),
                   ),
-                  const SizedBox(height: 10),
                   const Text(
-                    'POWER UP\nYOUR GAMING.',
+                    'DREAM PC.',
                     style: TextStyle(
-                      fontSize: 24,
+                      fontSize: 28,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF3D7BFF),
+                    ),
+                  ),
+
+                  const SizedBox(height: 8),
+
+                  Text(
+                    'Find the perfect components for your setup.',
+                    style: TextStyle(
+                      color: Colors.grey[400],
+                      fontSize: 14,
+                    ),
+                  ),
+
+                  const SizedBox(height: 24),
+
+                  // Search bar
+                  TextField(
+                    decoration: InputDecoration(
+                      hintText: 'Search PC components...',
+                      prefixIcon: const Icon(Icons.search),
+                      filled: true,
+                      fillColor: const Color(0xFF1A2230),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 24),
+
+                  // Promotional banner
+                  Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [
+                          Color(0xFF1749A5),
+                          Color(0xFF3D7BFF),
+                        ],
+                      ),
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'UPGRADE YOUR SETUP',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 1.2,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        const Text(
+                          'POWER UP\nYOUR GAMING.',
+                          style: TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        ElevatedButton(
+                          onPressed: () {},
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.white,
+                            foregroundColor: Colors.black,
+                          ),
+                          child: const Text('Shop Now'),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(height: 28),
+
+                  // Categories
+                  const Text(
+                    'Categories',
+                    style: TextStyle(
+                      fontSize: 20,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
+
                   const SizedBox(height: 14),
-                  ElevatedButton(
-                    onPressed: () {},
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: Colors.black,
+
+                  SizedBox(
+                    height: 42,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: categories.length,
+                      separatorBuilder: (context, index) =>
+                          const SizedBox(width: 10),
+                      itemBuilder: (context, index) {
+                        return GestureDetector(
+                          onTap: () {
+                            setState(() {
+                              selectedCategory = categories[index];
+                            });
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 18,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: selectedCategory == categories[index]
+                                  ? const Color(0xFF3D7BFF)
+                                  : const Color(0xFF1A2230),
+                              borderRadius: BorderRadius.circular(22),
+                            ),
+                            child: Text(
+                              categories[index],
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        );
+                      },
                     ),
-                    child: const Text('Shop Now'),
+                  ),
+
+                  const SizedBox(height: 28),
+
+                  // Featured products
+                  const Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Featured Products',
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      Text(
+                        'View All',
+                        style: TextStyle(
+                          color: Color(0xFF3D7BFF),
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: filteredProducts.length,
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      crossAxisSpacing: 12,
+                      mainAxisSpacing: 12,
+                      childAspectRatio: 0.78,
+                    ),
+                    itemBuilder: (context, index) {
+                      final product = filteredProducts[index];
+
+                      return ProductCard(
+                        product: product,
+                        onAddToCart: addToCart,
+                      );
+                    },
                   ),
                 ],
               ),
             ),
-
-            const SizedBox(height: 28),
-
-            // Categories
-            const Text(
-              'Categories',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-
-            const SizedBox(height: 14),
-
-            SizedBox(
-              height: 42,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: categories.length,
-                separatorBuilder: (context, index) => const SizedBox(width: 10),
-                itemBuilder: (context, index) {
-                  return GestureDetector(
-                    onTap: () {
-                      setState(() {
-                        selectedCategory = categories[index];
-                      });
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 18,
-                        vertical: 10,
-                      ),
-                      decoration: BoxDecoration(
-                        color: selectedCategory == categories[index]
-                            ? const Color(0xFF3D7BFF)
-                            : const Color(0xFF1A2230),
-                        borderRadius: BorderRadius.circular(22),
-                      ),
-                      child: Text(
-                        categories[index],
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-
-            const SizedBox(height: 28),
-
-            // Featured products
-            const Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Featured Products',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                Text(
-                  'View All',
-                  style: TextStyle(
-                    color: Color(0xFF3D7BFF),
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 16),
-
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: filteredProducts.length,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
-                childAspectRatio: 0.78,
-              ),
-              itemBuilder: (context, index) {
-                final product = filteredProducts[index];
-
-                return ProductCard(product: product);
-              },
-            ),
-          ],
-        ),
-      ),
       bottomNavigationBar: NavigationBar(
         backgroundColor: const Color(0xFF151C27),
         indicatorColor: const Color(0xFF263F70),
@@ -307,7 +359,7 @@ class _HomeScreenState extends State<HomeScreen> {
             selectedIndex = index;
           });
         },
-        destinations: const [
+        destinations: [
           NavigationDestination(
             icon: Icon(Icons.home_outlined),
             selectedIcon: Icon(Icons.home),
@@ -318,7 +370,16 @@ class _HomeScreenState extends State<HomeScreen> {
             label: 'Categories',
           ),
           NavigationDestination(
-            icon: Icon(Icons.shopping_cart_outlined),
+            icon: Badge(
+              label: Text('$cartItemCount'),
+              isLabelVisible: cartItemCount > 0,
+              child: const Icon(Icons.shopping_cart_outlined),
+            ),
+            selectedIcon: Badge(
+              label: Text('$cartItemCount'),
+              isLabelVisible: cartItemCount > 0,
+              child: const Icon(Icons.shopping_cart),
+            ),
             label: 'Cart',
           ),
           NavigationDestination(
@@ -333,10 +394,12 @@ class _HomeScreenState extends State<HomeScreen> {
 
 class ProductCard extends StatelessWidget {
   final Map<String, dynamic> product;
+  final Function(Map<String, dynamic>, int) onAddToCart;
 
   const ProductCard({
     super.key,
     required this.product,
+    required this.onAddToCart,
   });
 
   @override
@@ -349,6 +412,7 @@ class ProductCard extends StatelessWidget {
           MaterialPageRoute(
             builder: (context) => ProductDetailsScreen(
               product: product,
+              onAddToCart: onAddToCart,
             ),
           ),
         );
