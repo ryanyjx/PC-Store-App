@@ -51,7 +51,7 @@ class _HomeScreenState extends State<HomeScreen> {
       'name': 'GeForce RTX 5070',
       'brand': 'NVIDIA',
       'price': 2899.00,
-      'image': 'assets/images/GeForce RTX 5070.png',
+      'image': 'assets/images/MSI GeForce RTX 5070 Gaming Trio White.png',
       'category': 'GPU',
     },
     {
