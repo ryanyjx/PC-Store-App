@@ -13,7 +13,8 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
   final Color cardColor = const Color(0xFF1A2230);
 
   final TextEditingController nameController = TextEditingController();
-  
+  final TextEditingController emailController = TextEditingController();
+  final TextEditingController passwordController = TextEditingController();
 
   Widget accountField({
     required String label,
@@ -52,12 +53,10 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
                   onPressed: () {
                     if (label == 'Full Name') {
                       editFullName();
-                    } else {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('$label editing will be added next.'),
-                        ),
-                      );
+                    } else if (label == 'Email Address') {
+                      editEmail();
+                    } else if (label == 'Phone Number') {
+                      editPhoneNumber();
                     }
                   },
                   icon: Icon(
@@ -133,6 +132,451 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
     }
   }
 
+  Future<void> editEmail() async {
+    emailController.clear();
+    passwordController.clear();
+
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          backgroundColor: cardColor,
+          title: const Text(
+            'Change Email Address',
+            style: TextStyle(color: Colors.white),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: emailController,
+                keyboardType: TextInputType.emailAddress,
+                style: const TextStyle(color: Colors.white),
+                decoration: const InputDecoration(
+                  labelText: 'New Email Address',
+                  labelStyle: TextStyle(color: Colors.white70),
+                ),
+              ),
+              const SizedBox(height: 15),
+              TextField(
+                controller: passwordController,
+                obscureText: true,
+                style: const TextStyle(color: Colors.white),
+                decoration: const InputDecoration(
+                  labelText: 'Current Password',
+                  labelStyle: TextStyle(color: Colors.white70),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text('Continue', style: TextStyle(color: blue)),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (result != true) return;
+
+    final newEmail = emailController.text.trim();
+    final password = passwordController.text.trim();
+
+    if (newEmail.isEmpty ||
+        !RegExp(r'^[^@]+@[^@]+\.[^@]+$').hasMatch(newEmail) ||
+        password.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please enter a valid email and your password.'),
+        ),
+      );
+      return;
+    }
+
+    try {
+      final currentUser = FirebaseAuth.instance.currentUser;
+
+      if (currentUser == null || currentUser.email == null) return;
+
+      final credential = EmailAuthProvider.credential(
+        email: currentUser.email!,
+        password: password,
+      );
+
+      await currentUser.reauthenticateWithCredential(credential);
+
+      await currentUser.verifyBeforeUpdateEmail(newEmail);
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Verification link sent to $newEmail. '
+              'Your old email remains active until verification.',
+            ),
+            duration: const Duration(seconds: 6),
+          ),
+        );
+      }
+    } on FirebaseAuthException catch (e) {
+      String message;
+
+      switch (e.code) {
+        case 'wrong-password':
+        case 'invalid-credential':
+          message = 'Your current password is incorrect.';
+          break;
+        case 'email-already-in-use':
+          message = 'This email is already registered.';
+          break;
+        case 'invalid-email':
+          message = 'Please enter a valid email address.';
+          break;
+        case 'requires-recent-login':
+          message = 'Please log in again before changing your email.';
+          break;
+        default:
+          message = 'Unable to change email: ${e.message ?? e.code}';
+      }
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(message),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Something went wrong: $e'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> editPhoneNumber() async {
+    final phoneController = TextEditingController(
+      text: FirebaseAuth.instance.currentUser?.phoneNumber ?? '',
+    );
+
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          backgroundColor: cardColor,
+          title: const Text(
+            'Change Phone Number',
+            style: TextStyle(color: Colors.white),
+          ),
+          content: TextField(
+            controller: phoneController,
+            keyboardType: TextInputType.phone,
+            style: const TextStyle(color: Colors.white),
+            decoration: const InputDecoration(
+              labelText: 'Phone Number',
+              hintText: '+60123456789',
+              labelStyle: TextStyle(color: Colors.white70),
+              hintStyle: TextStyle(color: Colors.white38),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text('Continue', style: TextStyle(color: blue)),
+            ),
+          ],
+        );
+      },
+    );
+
+    final phone = phoneController.text.trim();
+    phoneController.dispose();
+
+    if (result != true) return;
+
+    if (!RegExp(r'^\+[1-9]\d{7,14}$').hasMatch(phone)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Enter a valid number with country code.'),
+        ),
+      );
+      return;
+    }
+
+    try {
+      await FirebaseAuth.instance.verifyPhoneNumber(
+        phoneNumber: phone,
+        verificationCompleted: (PhoneAuthCredential credential) async {
+          await FirebaseAuth.instance.currentUser
+              ?.updatePhoneNumber(credential);
+
+          await FirebaseAuth.instance.currentUser?.reload();
+
+          if (mounted) setState(() {});
+        },
+        verificationFailed: (FirebaseAuthException e) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                  content: Text(e.message ?? 'Phone verification failed.')),
+            );
+          }
+        },
+        codeSent: (String verificationId, int? resendToken) async {
+          final codeController = TextEditingController();
+
+          final codeResult = await showDialog<bool>(
+            context: context,
+            builder: (dialogContext) {
+              return AlertDialog(
+                backgroundColor: cardColor,
+                title: const Text(
+                  'Enter Verification Code',
+                  style: TextStyle(color: Colors.white),
+                ),
+                content: TextField(
+                  controller: codeController,
+                  keyboardType: TextInputType.number,
+                  style: const TextStyle(color: Colors.white),
+                  decoration: const InputDecoration(
+                    labelText: '6-digit code',
+                    labelStyle: TextStyle(color: Colors.white70),
+                  ),
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(dialogContext, false),
+                    child: const Text('Cancel'),
+                  ),
+                  TextButton(
+                    onPressed: () => Navigator.pop(dialogContext, true),
+                    child: Text('Verify', style: TextStyle(color: blue)),
+                  ),
+                ],
+              );
+            },
+          );
+
+          final code = codeController.text.trim();
+          codeController.dispose();
+
+          if (codeResult != true) return;
+
+          try {
+            final credential = PhoneAuthProvider.credential(
+              verificationId: verificationId,
+              smsCode: code,
+            );
+
+            await FirebaseAuth.instance.currentUser
+                ?.updatePhoneNumber(credential);
+
+            await FirebaseAuth.instance.currentUser?.reload();
+
+            if (mounted) {
+              setState(() {});
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Phone number updated successfully!'),
+                ),
+              );
+            }
+          } on FirebaseAuthException catch (e) {
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(e.message ?? 'Invalid verification code.'),
+                ),
+              );
+            }
+          }
+        },
+        codeAutoRetrievalTimeout: (String verificationId) {},
+      );
+    } on FirebaseAuthException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+              content: Text(e.message ?? 'Unable to verify phone number.')),
+        );
+      }
+    }
+  }
+
+  Future<void> changePassword() async {
+    final currentPasswordController = TextEditingController();
+    final newPasswordController = TextEditingController();
+    final confirmPasswordController = TextEditingController();
+
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          backgroundColor: cardColor,
+          title: const Text(
+            'Change Password',
+            style: TextStyle(color: Colors.white),
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: currentPasswordController,
+                  obscureText: true,
+                  style: const TextStyle(color: Colors.white),
+                  decoration: const InputDecoration(
+                    labelText: 'Current Password',
+                    labelStyle: TextStyle(color: Colors.white70),
+                  ),
+                ),
+                const SizedBox(height: 15),
+                TextField(
+                  controller: newPasswordController,
+                  obscureText: true,
+                  style: const TextStyle(color: Colors.white),
+                  decoration: const InputDecoration(
+                    labelText: 'New Password',
+                    labelStyle: TextStyle(color: Colors.white70),
+                  ),
+                ),
+                const SizedBox(height: 15),
+                TextField(
+                  controller: confirmPasswordController,
+                  obscureText: true,
+                  style: const TextStyle(color: Colors.white),
+                  decoration: const InputDecoration(
+                    labelText: 'Confirm New Password',
+                    labelStyle: TextStyle(color: Colors.white70),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text('Save', style: TextStyle(color: blue)),
+            ),
+          ],
+        );
+      },
+    );
+
+    final currentPassword = currentPasswordController.text;
+    final newPassword = newPasswordController.text;
+    final confirmPassword = confirmPasswordController.text;
+
+    currentPasswordController.dispose();
+    newPasswordController.dispose();
+    confirmPasswordController.dispose();
+
+    if (result != true) return;
+
+    if (currentPassword.isEmpty ||
+        newPassword.length < 6 ||
+        newPassword != confirmPassword) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Check your passwords. New passwords must match and contain at least 6 characters.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    try {
+      final currentUser = FirebaseAuth.instance.currentUser;
+
+      if (currentUser == null || currentUser.email == null) return;
+
+      final credential = EmailAuthProvider.credential(
+        email: currentUser.email!,
+        password: currentPassword,
+      );
+
+      await currentUser.reauthenticateWithCredential(credential);
+      await currentUser.updatePassword(newPassword);
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Password changed successfully!'),
+          ),
+        );
+      }
+    } on FirebaseAuthException catch (e) {
+      String message;
+
+      if (e.code == 'wrong-password' || e.code == 'invalid-credential') {
+        message = 'Your current password is incorrect.';
+      } else if (e.code == 'weak-password') {
+        message = 'Your new password is too weak.';
+      } else {
+        message = e.message ?? 'Unable to change password.';
+      }
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(message),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> refreshAccountDetails() async {
+    try {
+      await FirebaseAuth.instance.currentUser?.reload();
+
+      if (mounted) {
+        setState(() {});
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Account details refreshed!'),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Unable to refresh details: $e')),
+        );
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    nameController.dispose();
+    emailController.dispose();
+    passwordController.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
@@ -144,6 +588,13 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
           'Account Details',
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
+        actions: [
+          IconButton(
+            onPressed: refreshAccountDetails,
+            icon: const Icon(Icons.refresh),
+            tooltip: 'Refresh account details',
+          ),
+        ],
       ),
       body: SafeArea(
         child: ListView(
@@ -232,15 +683,7 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
                         ),
                       ),
                       TextButton(
-                        onPressed: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                'Password changing will be added next.',
-                              ),
-                            ),
-                          );
-                        },
+                        onPressed: changePassword,
                         child: Text(
                           'Change',
                           style: TextStyle(color: blue),
