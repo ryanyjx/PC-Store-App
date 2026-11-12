@@ -1,9 +1,10 @@
 import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
+
+import 'account_details_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -336,12 +337,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
             menuItem(
               icon: Icons.person_outline,
-              title: 'Personal Information',
+              title: 'Account Details',
               subtitle: 'Manage your account details',
               onTap: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Profile editing will be added later.'),
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const AccountDetailsScreen(),
                   ),
                 );
               },
