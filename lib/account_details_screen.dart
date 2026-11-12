@@ -12,7 +12,8 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
   final Color blue = const Color(0xFF3D7BFF);
   final Color cardColor = const Color(0xFF1A2230);
 
-  final user = FirebaseAuth.instance.currentUser;
+  final TextEditingController nameController = TextEditingController();
+  
 
   Widget accountField({
     required String label,
@@ -49,11 +50,15 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
               if (editable)
                 IconButton(
                   onPressed: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('$label editing will be added next.'),
-                      ),
-                    );
+                    if (label == 'Full Name') {
+                      editFullName();
+                    } else {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('$label editing will be added next.'),
+                        ),
+                      );
+                    }
                   },
                   icon: Icon(
                     Icons.edit_outlined,
@@ -69,8 +74,68 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
     );
   }
 
+  Future<void> editFullName() async {
+    nameController.text = FirebaseAuth.instance.currentUser?.displayName ?? '';
+
+    final newName = await showDialog<String>(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          backgroundColor: cardColor,
+          title: const Text(
+            'Edit Full Name',
+            style: TextStyle(color: Colors.white),
+          ),
+          content: TextField(
+            controller: nameController,
+            style: const TextStyle(color: Colors.white),
+            decoration: const InputDecoration(
+              hintText: 'Enter your full name',
+              hintStyle: TextStyle(color: Colors.white54),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () {
+                Navigator.pop(context, nameController.text.trim());
+              },
+              child: Text('Save', style: TextStyle(color: blue)),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (newName == null || newName.isEmpty) return;
+
+    try {
+      await FirebaseAuth.instance.currentUser?.updateDisplayName(newName);
+
+      await FirebaseAuth.instance.currentUser?.reload();
+
+      if (mounted) {
+        setState(() {});
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Name updated successfully!')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Unable to update name: $e')),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final user = FirebaseAuth.instance.currentUser;
     return Scaffold(
       backgroundColor: const Color(0xFF0D1117),
       appBar: AppBar(
