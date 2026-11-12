@@ -51,7 +51,7 @@ class AuthGate extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<User?>(
-      stream: FirebaseAuth.instance.authStateChanges(),
+      stream: FirebaseAuth.instance.idTokenChanges(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Scaffold(
@@ -65,7 +65,13 @@ class AuthGate extends StatelessWidget {
         }
 
         if (snapshot.hasData) {
-          return const HomeScreen();
+          final user = snapshot.data!;
+
+          if (user.emailVerified) {
+            return const HomeScreen();
+          }
+
+          return const VerificationScreen();
         }
 
         return const AuthScreen();
