@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'product_details_screen.dart';
 import 'cart_screen.dart';
@@ -82,6 +83,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int selectedIndex = 0;
+  bool isCheckingOut = false;
 
   List<Map<String, dynamic>> cartItems = [];
 
@@ -155,6 +157,132 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  Future<void> checkout() async {
+    if (cartItems.isEmpty || isCheckingOut) return;
+
+    final user = FirebaseAuth.instance.currentUser;
+
+    if (user == null) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Confirm Purchase'),
+          content: Text(
+            'Your total is RM ${cartItems.fold<double>(
+              0,
+              (total, item) {
+                final product = item['product'] as Map<String, dynamic>;
+                final quantity = item['quantity'] as int;
+
+                return total + (product['price'] as num) * quantity;
+              },
+            ).toStringAsFixed(2)}.\n\nDo you want to confirm this purchase?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Confirm'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    setState(() {
+      isCheckingOut = true;
+    });
+
+    try {
+      final total = cartItems.fold<double>(
+        0,
+        (sum, item) {
+          final product = item['product'] as Map<String, dynamic>;
+          final quantity = item['quantity'] as int;
+
+          return sum + (product['price'] as num) * quantity;
+        },
+      );
+
+      final pointsEarned = total.floor();
+
+      final orderItems = cartItems.map((item) {
+        final product = item['product'] as Map<String, dynamic>;
+
+        return {
+          'name': product['name'],
+          'brand': product['brand'],
+          'price': product['price'],
+          'image': product['image'],
+          'quantity': item['quantity'],
+        };
+      }).toList();
+
+      final userRef =
+          FirebaseFirestore.instance.collection('users').doc(user.uid);
+
+      final orderRef = userRef.collection('orders').doc();
+
+      await FirebaseFirestore.instance.runTransaction((transaction) async {
+        final userSnapshot = await transaction.get(userRef);
+
+        final currentPoints =
+            (userSnapshot.data()?['points'] as num?)?.toInt() ?? 0;
+
+        transaction.set(
+          userRef,
+          {
+            'points': currentPoints + pointsEarned,
+            'updatedAt': FieldValue.serverTimestamp(),
+          },
+          SetOptions(merge: true),
+        );
+
+        transaction.set(orderRef, {
+          'items': orderItems,
+          'total': total,
+          'pointsEarned': pointsEarned,
+          'createdAt': FieldValue.serverTimestamp(),
+          'status': 'Confirmed',
+        });
+      });
+
+      if (!mounted) return;
+
+      setState(() {
+        cartItems.clear();
+        selectedIndex = 3;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Purchase confirmed! You earned $pointsEarned points.'),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Checkout failed: $e'),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          isCheckingOut = false;
+        });
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final displayedProducts = products;
@@ -198,7 +326,10 @@ class _HomeScreenState extends State<HomeScreen> {
               onAddToCart: addToCart,
             )
           : selectedIndex == 2
-              ? CartScreen(cartItems: cartItems)
+              ? CartScreen(
+                  cartItems: cartItems,
+                  onCheckout: checkout,
+                )
               : selectedIndex == 3
                   ? const OrderHistoryScreen()
                   : selectedIndex == 4
@@ -222,9 +353,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   color: Color(0xFF3D7BFF),
                                 ),
                               ),
-
                               const SizedBox(height: 8),
-
                               Text(
                                 'Find the perfect components for your setup.',
                                 style: TextStyle(
@@ -232,10 +361,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   fontSize: 14,
                                 ),
                               ),
-
                               const SizedBox(height: 24),
-
-                              // Promotional banner
                               Container(
                                 padding: const EdgeInsets.all(20),
                                 decoration: BoxDecoration(
@@ -282,10 +408,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   ],
                                 ),
                               ),
-
                               const SizedBox(height: 28),
-
-                              // Featured products
                               const Text(
                                 'Featured Products',
                                 style: TextStyle(
@@ -293,9 +416,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
-
                               const SizedBox(height: 16),
-
                               GridView.builder(
                                 shrinkWrap: true,
                                 physics: const NeverScrollableScrollPhysics(),

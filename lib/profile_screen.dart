@@ -192,19 +192,6 @@ class ProfileScreen extends StatelessWidget {
                 letterSpacing: 1.2,
               ),
             ),
-            const SizedBox(height: 14),
-            menuItem(
-              icon: Icons.shopping_bag_outlined,
-              title: 'My Orders',
-              subtitle: 'View your order history',
-              onTap: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Order history will be added later.'),
-                  ),
-                );
-              },
-            ),
             menuItem(
               icon: Icons.person_outline,
               title: 'Personal Information',

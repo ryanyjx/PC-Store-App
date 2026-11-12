@@ -26,6 +26,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
         title: const Text('Product Details'),
       ),
       body: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -231,15 +232,21 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
               child: ElevatedButton.icon(
                 onPressed: (widget.product['stock'] as int) > 0
                     ? () {
+                        // Add product to cart
                         widget.onAddToCart(widget.product, quantity);
 
+                        // Show confirmation message
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                             content: Text(
                               'Added $quantity ${quantity == 1 ? "item" : "items"} to cart',
                             ),
+                            backgroundColor: Colors.green,
                           ),
                         );
+
+                        // Return to the previous screen
+                        Navigator.pop(context);
                       }
                     : null,
                 icon: const Icon(Icons.shopping_cart),
