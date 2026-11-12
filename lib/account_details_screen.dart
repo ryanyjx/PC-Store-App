@@ -212,6 +212,7 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
       await currentUser.reauthenticateWithCredential(credential);
 
       await currentUser.verifyBeforeUpdateEmail(newEmail);
+      await FirebaseAuth.instance.currentUser?.reload();
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -549,21 +550,47 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
 
   Future<void> refreshAccountDetails() async {
     try {
-      await FirebaseAuth.instance.currentUser?.reload();
+      final currentUser = FirebaseAuth.instance.currentUser;
+
+      debugPrint('CURRENT USER: ${currentUser?.uid}');
+      debugPrint('CURRENT EMAIL: ${currentUser?.email}');
+
+      if (currentUser == null) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Please sign in again.'),
+            ),
+          );
+        }
+        return;
+      }
+
+      final originalUid = currentUser.uid;
+
+      await currentUser.reload();
+
+      final refreshedUser = FirebaseAuth.instance.currentUser;
 
       if (mounted) {
         setState(() {});
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Account details refreshed!'),
-          ),
-        );
+        if (refreshedUser != null && refreshedUser.uid == originalUid) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Account refreshed! Current email: ${refreshedUser.email}',
+              ),
+            ),
+          );
+        }
       }
-    } catch (e) {
+    } on FirebaseAuthException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Unable to refresh details: $e')),
+          SnackBar(
+            content: Text(e.message ?? 'Unable to refresh account details.'),
+          ),
         );
       }
     }
