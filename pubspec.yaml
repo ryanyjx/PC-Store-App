@@ -28,9 +28,10 @@ flutter:
 
   assets:
     - assets/images/
+    - assets/icon/
 
 flutter_launcher_icons:
   android: true
   ios: true
-  image_path: "assets/icon/pc_store_icon.png"
+  image_path: "assets/icon/PC_Store_Icon.png"
   min_sdk_android: 21
