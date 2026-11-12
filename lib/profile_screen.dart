@@ -1,11 +1,128 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
 
-class ProfileScreen extends StatelessWidget {
+class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  File? profileImage;
+  final ImagePicker imagePicker = ImagePicker();
   final Color blue = const Color(0xFF3D7BFF);
   final Color cardColor = const Color(0xFF1A2230);
+
+  @override
+  void initState() {
+    super.initState();
+    loadProfileImage();
+  }
+
+  Future<void> loadProfileImage() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+
+    final directory = await getApplicationDocumentsDirectory();
+
+    final infoFile = File(
+      '${directory.path}/profile_${user.uid}_current.txt',
+    );
+
+    if (await infoFile.exists()) {
+      final fileName = await infoFile.readAsString();
+      final savedImage = File('${directory.path}/$fileName');
+
+      if (await savedImage.exists() && mounted) {
+        setState(() {
+          profileImage = savedImage;
+        });
+      }
+    }
+  }
+
+  Future<void> uploadProfileImage() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+
+    try {
+      final pickedImage = await imagePicker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 80,
+      );
+
+      if (pickedImage == null) return;
+
+      final directory = await getApplicationDocumentsDirectory();
+
+      final extension = pickedImage.path.contains('.')
+          ? pickedImage.path.split('.').last
+          : 'jpg';
+
+      final fileName =
+          'profile_${user.uid}_${DateTime.now().microsecondsSinceEpoch}.$extension';
+
+      final savedImage = File('${directory.path}/$fileName');
+
+      await File(pickedImage.path).copy(savedImage.path);
+
+      final infoFile = File(
+        '${directory.path}/profile_${user.uid}_current.txt',
+      );
+
+      await infoFile.writeAsString(fileName);
+
+      if (!mounted) return;
+
+      setState(() {
+        profileImage = savedImage;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Profile picture updated!'),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Upload error: $e')),
+      );
+    }
+  }
+
+  Future<void> removeProfileImage() async {
+    final user = FirebaseAuth.instance.currentUser;
+
+    if (user == null) return;
+
+    final directory = await getApplicationDocumentsDirectory();
+
+    final oldFiles = directory
+        .listSync()
+        .where(
+          (file) => file.path.startsWith(
+            '${directory.path}/profile_${user.uid}',
+          ),
+        )
+        .toList();
+
+    for (final file in oldFiles) {
+      await file.delete();
+    }
+
+    if (!mounted) return;
+
+    setState(() {
+      profileImage = null;
+    });
+  }
 
   Future<void> logout(BuildContext context) async {
     final shouldLogout = await showDialog<bool>(
@@ -131,13 +248,38 @@ class ProfileScreen extends StatelessWidget {
               ),
               child: Column(
                 children: [
-                  CircleAvatar(
-                    radius: 42,
-                    backgroundColor: Colors.white,
-                    child: Icon(
-                      Icons.person,
-                      size: 48,
-                      color: blue,
+                  PopupMenuButton<String>(
+                    onSelected: (value) {
+                      if (value == 'upload') {
+                        uploadProfileImage();
+                      } else if (value == 'remove') {
+                        removeProfileImage();
+                      }
+                    },
+                    itemBuilder: (context) => [
+                      const PopupMenuItem(
+                        value: 'upload',
+                        child: Text('Upload / Change Photo'),
+                      ),
+                      if (profileImage != null)
+                        const PopupMenuItem(
+                          value: 'remove',
+                          child: Text('Remove Photo'),
+                        ),
+                    ],
+                    child: CircleAvatar(
+                      radius: 42,
+                      backgroundColor: Colors.white,
+                      backgroundImage: profileImage != null
+                          ? FileImage(profileImage!)
+                          : null,
+                      child: profileImage == null
+                          ? Icon(
+                              Icons.person,
+                              size: 48,
+                              color: blue,
+                            )
+                          : null,
                     ),
                   ),
                   const SizedBox(height: 15),
