@@ -18,7 +18,6 @@ class _StaffHomeScreenState extends State<StaffHomeScreen> {
   final List<String> pageTitles = [
     'Manage Products',
     'Manage Users',
-    'Staff Profile',
   ];
 
   Future<void> logout() async {
@@ -325,10 +324,6 @@ class _StaffHomeScreenState extends State<StaffHomeScreen> {
           BottomNavigationBarItem(
             icon: Icon(Icons.people_outline),
             label: 'Users',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.person_outline),
-            label: 'Profile',
           ),
         ],
       ),
