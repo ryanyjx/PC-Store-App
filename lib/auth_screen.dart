@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key});
@@ -85,12 +86,23 @@ class _AuthScreenState extends State<AuthScreen> {
           password: _passwordController.text.trim(),
         );
 
+        final user = credential.user!;
+
         final fullName =
             '${_firstNameController.text.trim()} ${_lastNameController.text.trim()}';
 
-        await credential.user?.updateDisplayName(fullName);
+        await user.updateDisplayName(fullName);
 
-        await credential.user?.sendEmailVerification();
+// Create the customer's Firestore document.
+        await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
+          'uid': user.uid,
+          'fullName': fullName,
+          'email': user.email,
+          'role': 'customer',
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+
+        await user.sendEmailVerification();
       }
     } on FirebaseAuthException catch (e) {
       String message = 'Authentication failed. Please try again.';

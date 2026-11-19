@@ -12,6 +12,7 @@ import 'products_screen.dart';
 import 'auth_screen.dart';
 import 'profile_screen.dart';
 import 'order_history_screen.dart';
+import 'staff_home_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -67,11 +68,48 @@ class AuthGate extends StatelessWidget {
         if (snapshot.hasData) {
           final user = snapshot.data!;
 
-          if (user.emailVerified) {
-            return const HomeScreen();
+          if (!user.emailVerified) {
+            return const VerificationScreen();
           }
 
-          return const VerificationScreen();
+          return FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+            future: FirebaseFirestore.instance
+                .collection('users')
+                .doc(user.uid)
+                .get(),
+            builder: (context, roleSnapshot) {
+              if (roleSnapshot.connectionState == ConnectionState.waiting) {
+                return const Scaffold(
+                  backgroundColor: Color(0xFF0D1117),
+                  body: Center(
+                    child: CircularProgressIndicator(
+                      color: Color(0xFF3D7BFF),
+                    ),
+                  ),
+                );
+              }
+
+              if (roleSnapshot.hasError) {
+                return const Scaffold(
+                  backgroundColor: Color(0xFF0D1117),
+                  body: Center(
+                    child: Text(
+                      'Unable to load account permissions.',
+                      style: TextStyle(color: Colors.white),
+                    ),
+                  ),
+                );
+              }
+
+              final role = roleSnapshot.data?.data()?['role'];
+
+              if (role == 'staff') {
+                return const StaffHomeScreen();
+              }
+
+              return const HomeScreen();
+            },
+          );
         }
 
         return const AuthScreen();
