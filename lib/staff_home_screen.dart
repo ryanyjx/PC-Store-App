@@ -48,26 +48,22 @@ const Map<String, List<String>> categoryBrands = {
     'Western Digital',
     'Seagate',
     'Kingston',
-    'Crucial',
   ],
   'Motherboard': [
     'ASUS',
     'MSI',
     'Gigabyte',
-    'ASRock',
   ],
   'Power Supply': [
     'Corsair',
     'Seasonic',
     'Cooler Master',
-    'be quiet!',
     'Thermaltake',
   ],
   'Cooling': [
     'Noctua',
     'DeepCool',
     'Arctic',
-    'be quiet!',
     'Cooler Master',
   ],
   'Case': [
@@ -80,6 +76,9 @@ const Map<String, List<String>> categoryBrands = {
     'Phanteks',
   ],
 };
+
+final List<String> allProductBrands =
+    categoryBrands.values.expand((brands) => brands).toSet().toList()..sort();
 
 // ======================================================
 // STAFF HOME SCREEN
@@ -97,6 +96,8 @@ class _StaffHomeScreenState extends State<StaffHomeScreen> {
 
   final TextEditingController searchController = TextEditingController();
   String searchQuery = '';
+  String? selectedBrandFilter;
+  String? selectedCategoryFilter;
 
   late final Stream<QuerySnapshot> productsStream =
       FirebaseFirestore.instance.collection('products').snapshots();
@@ -289,58 +290,161 @@ class _StaffHomeScreenState extends State<StaffHomeScreen> {
                   final product = doc.data() as Map<String, dynamic>;
 
                   final name = (product['name'] ?? '').toString().toLowerCase();
-                  final brand =
-                      (product['brand'] ?? '').toString().toLowerCase();
-                  final category =
-                      (product['category'] ?? '').toString().toLowerCase();
+                  final brand = (product['brand'] ?? '').toString();
+                  final category = (product['category'] ?? '').toString();
 
-                  final query = searchQuery.toLowerCase();
+                  final matchesName = name.contains(searchQuery.toLowerCase());
 
-                  return name.contains(query) ||
-                      brand.contains(query) ||
-                      category.contains(query);
+                  final matchesBrand = selectedBrandFilter == null ||
+                      brand == selectedBrandFilter;
+
+                  final matchesCategory = selectedCategoryFilter == null ||
+                      category == selectedCategoryFilter;
+
+                  return matchesName && matchesBrand && matchesCategory;
                 }).toList();
 
                 return Column(
                   children: [
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                      child: TextField(
-                        controller: searchController,
-                        onChanged: (value) {
-                          setState(() {
-                            searchQuery = value.trim();
-                          });
-                        },
-                        style: const TextStyle(color: Colors.white),
-                        decoration: InputDecoration(
-                          hintText: 'Search by product, brand or category...',
-                          hintStyle: const TextStyle(color: Colors.white54),
-                          prefixIcon: const Icon(
-                            Icons.search,
-                            color: Colors.white54,
+                      child: Column(
+                        children: [
+                          // SEARCH BY PRODUCT NAME
+                          TextField(
+                            controller: searchController,
+                            onChanged: (value) {
+                              setState(() {
+                                searchQuery = value.trim();
+                              });
+                            },
+                            style: const TextStyle(color: Colors.white),
+                            decoration: InputDecoration(
+                              hintText: 'Search by product name...',
+                              hintStyle: const TextStyle(color: Colors.white54),
+                              prefixIcon: const Icon(
+                                Icons.search,
+                                color: Colors.white54,
+                              ),
+                              suffixIcon: searchQuery.isEmpty
+                                  ? null
+                                  : IconButton(
+                                      icon: const Icon(
+                                        Icons.clear,
+                                        color: Colors.white54,
+                                      ),
+                                      onPressed: () {
+                                        searchController.clear();
+                                        setState(() {
+                                          searchQuery = '';
+                                        });
+                                      },
+                                    ),
+                              filled: true,
+                              fillColor: const Color(0xFF1A2230),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: BorderSide.none,
+                              ),
+                            ),
                           ),
-                          suffixIcon: searchQuery.isEmpty
-                              ? null
-                              : IconButton(
-                                  icon: const Icon(
-                                    Icons.clear,
-                                    color: Colors.white54,
+
+                          const SizedBox(height: 12),
+
+                          // BRAND AND CATEGORY DROPDOWNS
+                          Row(
+                            children: [
+                              // BRAND FILTER
+                              Expanded(
+                                child: DropdownButtonFormField<String>(
+                                  value: selectedBrandFilter ?? 'All Brands',
+                                  dropdownColor: const Color(0xFF1A2230),
+                                  style: const TextStyle(color: Colors.white),
+                                  decoration: InputDecoration(
+                                    labelText: 'Brand',
+                                    labelStyle:
+                                        const TextStyle(color: Colors.white70),
+                                    filled: true,
+                                    fillColor: const Color(0xFF1A2230),
+                                    contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 14,
+                                    ),
+                                    border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                      borderSide: BorderSide.none,
+                                    ),
                                   ),
-                                  onPressed: () {
-                                    searchController.clear();
+                                  items: [
+                                    const DropdownMenuItem(
+                                      value: 'All Brands',
+                                      child: Text('All Brands'),
+                                    ),
+                                    ...allProductBrands.map((brand) {
+                                      return DropdownMenuItem(
+                                        value: brand,
+                                        child: Text(brand),
+                                      );
+                                    }),
+                                  ],
+                                  onChanged: (value) {
                                     setState(() {
-                                      searchQuery = '';
+                                      selectedBrandFilter =
+                                          value == 'All Brands' ? null : value;
                                     });
                                   },
                                 ),
-                          filled: true,
-                          fillColor: const Color(0xFF1A2230),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide.none,
+                              ),
+
+                              const SizedBox(width: 10),
+
+                              // CATEGORY FILTER
+                              Expanded(
+                                child: DropdownButtonFormField<String>(
+                                  value: selectedCategoryFilter ??
+                                      'All Categories',
+                                  dropdownColor: const Color(0xFF1A2230),
+                                  style: const TextStyle(color: Colors.white),
+                                  decoration: InputDecoration(
+                                    labelText: 'Category',
+                                    labelStyle:
+                                        const TextStyle(color: Colors.white70),
+                                    filled: true,
+                                    fillColor: const Color(0xFF1A2230),
+                                    contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 14,
+                                    ),
+                                    border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                      borderSide: BorderSide.none,
+                                    ),
+                                  ),
+                                  items: [
+                                    const DropdownMenuItem(
+                                      value: 'All Categories',
+                                      child: Text('All Categories'),
+                                    ),
+                                    ...productCategories.map((category) {
+                                      return DropdownMenuItem(
+                                        value: category,
+                                        child: Text(category),
+                                      );
+                                    }),
+                                  ],
+                                  onChanged: (value) {
+                                    setState(() {
+                                      selectedCategoryFilter =
+                                          value == 'All Categories'
+                                              ? null
+                                              : value;
+                                    });
+                                  },
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
+                        ],
                       ),
                     ),
                     Expanded(
