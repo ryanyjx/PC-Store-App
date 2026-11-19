@@ -1,9 +1,89 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'dart:io';
 import 'package:image_picker/image_picker.dart';
+
 import 'services/cloudinary_service.dart';
+
+// ======================================================
+// CATEGORY AND BRAND OPTIONS
+// ======================================================
+
+const List<String> productCategories = [
+  'GPU',
+  'CPU',
+  'RAM',
+  'Storage',
+  'Motherboard',
+  'Power Supply',
+  'Cooling',
+  'Case',
+];
+
+const Map<String, List<String>> categoryBrands = {
+  'GPU': [
+    'ASUS',
+    'MSI',
+    'Gigabyte',
+    'Zotac',
+    'Sapphire',
+    'PowerColor',
+    'XFX',
+  ],
+  'CPU': [
+    'AMD',
+    'Intel',
+  ],
+  'RAM': [
+    'Corsair',
+    'Kingston',
+    'G.Skill',
+    'Crucial',
+    'TeamGroup',
+  ],
+  'Storage': [
+    'Samsung',
+    'Western Digital',
+    'Seagate',
+    'Kingston',
+    'Crucial',
+  ],
+  'Motherboard': [
+    'ASUS',
+    'MSI',
+    'Gigabyte',
+    'ASRock',
+  ],
+  'Power Supply': [
+    'Corsair',
+    'Seasonic',
+    'Cooler Master',
+    'be quiet!',
+    'Thermaltake',
+  ],
+  'Cooling': [
+    'Noctua',
+    'DeepCool',
+    'Arctic',
+    'be quiet!',
+    'Cooler Master',
+  ],
+  'Case': [
+    'NZXT',
+    'Lian Li',
+    'Corsair',
+    'Fractal Design',
+    'Cooler Master',
+    'Thermaltake',
+    'Phanteks',
+  ],
+};
+
+// ======================================================
+// STAFF HOME SCREEN
+// ======================================================
 
 class StaffHomeScreen extends StatefulWidget {
   const StaffHomeScreen({super.key});
@@ -17,6 +97,7 @@ class _StaffHomeScreenState extends State<StaffHomeScreen> {
 
   final TextEditingController searchController = TextEditingController();
   String searchQuery = '';
+
   late final Stream<QuerySnapshot> productsStream =
       FirebaseFirestore.instance.collection('products').snapshots();
 
@@ -287,14 +368,17 @@ class _StaffHomeScreenState extends State<StaffHomeScreen> {
                                 final category =
                                     product['category']?.toString() ??
                                         'No Category';
+
                                 final price = double.tryParse(
                                       product['price']?.toString() ?? '',
                                     ) ??
                                     0;
+
                                 final stock = int.tryParse(
                                       product['stock']?.toString() ?? '',
                                     ) ??
                                     0;
+
                                 final imageUrl =
                                     product['imageUrl']?.toString() ?? '';
 
@@ -515,25 +599,14 @@ class _AddProductDialogState extends State<AddProductDialog> {
 
   final ImagePicker imagePicker = ImagePicker();
 
-  final brandController = TextEditingController();
   final nameController = TextEditingController();
   final priceController = TextEditingController();
   final stockController = TextEditingController();
   final descriptionController = TextEditingController();
 
   String? selectedCategory;
+  String? selectedBrand;
   bool isFeatured = false;
-
-  final List<String> categories = [
-    'GPU',
-    'CPU',
-    'RAM',
-    'Storage',
-    'Motherboard',
-    'Power Supply',
-    'Cooling',
-    'Case',
-  ];
 
   Future<void> pickProductImage() async {
     if (isUploading) return;
@@ -554,7 +627,7 @@ class _AddProductDialogState extends State<AddProductDialog> {
     if (isUploading) return;
 
     if (selectedImage == null ||
-        brandController.text.trim().isEmpty ||
+        selectedBrand == null ||
         nameController.text.trim().isEmpty ||
         selectedCategory == null ||
         descriptionController.text.trim().isEmpty ||
@@ -590,7 +663,7 @@ class _AddProductDialogState extends State<AddProductDialog> {
       );
 
       await FirebaseFirestore.instance.collection('products').add({
-        'brand': brandController.text.trim(),
+        'brand': selectedBrand,
         'name': nameController.text.trim(),
         'category': selectedCategory,
         'description': descriptionController.text.trim(),
@@ -627,7 +700,6 @@ class _AddProductDialogState extends State<AddProductDialog> {
 
   @override
   void dispose() {
-    brandController.dispose();
     nameController.dispose();
     priceController.dispose();
     stockController.dispose();
@@ -683,8 +755,10 @@ class _AddProductDialogState extends State<AddProductDialog> {
               ),
             ),
             const SizedBox(height: 16),
-            buildField(brandController, 'Brand'),
+
             buildField(nameController, 'Product Name'),
+
+            // CATEGORY DROPDOWN
             DropdownButtonFormField<String>(
               value: selectedCategory,
               dropdownColor: const Color(0xFF1A2230),
@@ -699,19 +773,60 @@ class _AddProductDialogState extends State<AddProductDialog> {
                   borderSide: BorderSide(color: Color(0xFF3D7BFF)),
                 ),
               ),
-              items: categories.map((category) {
+              items: productCategories.map((category) {
                 return DropdownMenuItem(
                   value: category,
                   child: Text(category),
                 );
               }).toList(),
-              onChanged: (value) {
-                setState(() {
-                  selectedCategory = value;
-                });
-              },
+              onChanged: isUploading
+                  ? null
+                  : (value) {
+                      setState(() {
+                        selectedCategory = value;
+                        selectedBrand = null;
+                      });
+                    },
             ),
             const SizedBox(height: 12),
+
+            // BRAND DROPDOWN
+            DropdownButtonFormField<String>(
+              value: selectedBrand,
+              dropdownColor: const Color(0xFF1A2230),
+              style: const TextStyle(color: Colors.white),
+              decoration: const InputDecoration(
+                labelText: 'Brand',
+                labelStyle: TextStyle(color: Colors.white70),
+                enabledBorder: OutlineInputBorder(
+                  borderSide: BorderSide(color: Colors.white24),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderSide: BorderSide(color: Color(0xFF3D7BFF)),
+                ),
+              ),
+              hint: const Text(
+                'Select a brand',
+                style: TextStyle(color: Colors.white54),
+              ),
+              items: selectedCategory == null
+                  ? []
+                  : categoryBrands[selectedCategory]!.map((brand) {
+                      return DropdownMenuItem(
+                        value: brand,
+                        child: Text(brand),
+                      );
+                    }).toList(),
+              onChanged: isUploading || selectedCategory == null
+                  ? null
+                  : (value) {
+                      setState(() {
+                        selectedBrand = value;
+                      });
+                    },
+            ),
+            const SizedBox(height: 12),
+
             buildField(
               descriptionController,
               'Product Description',
@@ -727,6 +842,7 @@ class _AddProductDialogState extends State<AddProductDialog> {
               'Stock Quantity',
               isNumber: true,
             ),
+
             CheckboxListTile(
               value: isFeatured,
               activeColor: const Color(0xFF3D7BFF),
@@ -831,40 +947,25 @@ class _EditProductDialogState extends State<EditProductDialog> {
 
   final ImagePicker imagePicker = ImagePicker();
 
-  late final TextEditingController brandController;
   late final TextEditingController nameController;
   late final TextEditingController descriptionController;
   late final TextEditingController priceController;
   late final TextEditingController stockController;
 
   String? selectedCategory;
+  String? selectedBrand;
   bool isFeatured = false;
-
-  final List<String> categories = [
-    'GPU',
-    'CPU',
-    'RAM',
-    'Storage',
-    'Motherboard',
-    'Power Supply',
-    'Cooling',
-    'Case',
-  ];
 
   @override
   void initState() {
     super.initState();
 
-    brandController = TextEditingController(
-      text: widget.product['brand'] ?? '',
-    );
-
     nameController = TextEditingController(
-      text: widget.product['name'] ?? '',
+      text: widget.product['name']?.toString() ?? '',
     );
 
     descriptionController = TextEditingController(
-      text: widget.product['description'] ?? '',
+      text: widget.product['description']?.toString() ?? '',
     );
 
     priceController = TextEditingController(
@@ -875,7 +976,16 @@ class _EditProductDialogState extends State<EditProductDialog> {
       text: widget.product['stock']?.toString() ?? '',
     );
 
-    selectedCategory = widget.product['category'];
+    selectedCategory = widget.product['category']?.toString();
+
+    final existingBrand = widget.product['brand']?.toString();
+
+    if (selectedCategory != null &&
+        categoryBrands[selectedCategory] != null &&
+        categoryBrands[selectedCategory]!.contains(existingBrand)) {
+      selectedBrand = existingBrand;
+    }
+
     isFeatured = widget.product['isFeatured'] == true;
   }
 
@@ -897,7 +1007,7 @@ class _EditProductDialogState extends State<EditProductDialog> {
   Future<void> updateProduct() async {
     if (isSaving) return;
 
-    if (brandController.text.trim().isEmpty ||
+    if (selectedBrand == null ||
         nameController.text.trim().isEmpty ||
         selectedCategory == null ||
         descriptionController.text.trim().isEmpty ||
@@ -928,7 +1038,7 @@ class _EditProductDialogState extends State<EditProductDialog> {
     });
 
     try {
-      String? imageUrl = widget.product['imageUrl'];
+      String? imageUrl = widget.product['imageUrl']?.toString();
 
       if (selectedImage != null) {
         imageUrl = await CloudinaryService.uploadProductImage(
@@ -940,7 +1050,7 @@ class _EditProductDialogState extends State<EditProductDialog> {
           .collection('products')
           .doc(widget.productId)
           .update({
-        'brand': brandController.text.trim(),
+        'brand': selectedBrand,
         'name': nameController.text.trim(),
         'category': selectedCategory,
         'description': descriptionController.text.trim(),
@@ -979,7 +1089,6 @@ class _EditProductDialogState extends State<EditProductDialog> {
 
   @override
   void dispose() {
-    brandController.dispose();
     nameController.dispose();
     descriptionController.dispose();
     priceController.dispose();
@@ -989,7 +1098,7 @@ class _EditProductDialogState extends State<EditProductDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final imageUrl = widget.product['imageUrl'] as String?;
+    final imageUrl = widget.product['imageUrl']?.toString();
 
     return AlertDialog(
       backgroundColor: const Color(0xFF1A2230),
@@ -1041,10 +1150,14 @@ class _EditProductDialogState extends State<EditProductDialog> {
                 ),
               ),
               const SizedBox(height: 16),
-              buildField(brandController, 'Brand'),
+
               buildField(nameController, 'Product Name'),
+
+              // CATEGORY DROPDOWN
               DropdownButtonFormField<String>(
-                value: selectedCategory,
+                value: productCategories.contains(selectedCategory)
+                    ? selectedCategory
+                    : null,
                 dropdownColor: const Color(0xFF1A2230),
                 style: const TextStyle(color: Colors.white),
                 decoration: const InputDecoration(
@@ -1059,29 +1172,63 @@ class _EditProductDialogState extends State<EditProductDialog> {
                     ),
                   ),
                 ),
-                items: [
-                  if (selectedCategory != null &&
-                      !categories.contains(selectedCategory))
-                    DropdownMenuItem(
-                      value: selectedCategory,
-                      child: Text(selectedCategory!),
-                    ),
-                  ...categories.map(
-                    (category) => DropdownMenuItem(
-                      value: category,
-                      child: Text(category),
-                    ),
-                  ),
-                ],
+                items: productCategories.map((category) {
+                  return DropdownMenuItem(
+                    value: category,
+                    child: Text(category),
+                  );
+                }).toList(),
                 onChanged: isSaving
                     ? null
                     : (value) {
                         setState(() {
                           selectedCategory = value;
+                          selectedBrand = null;
                         });
                       },
               ),
               const SizedBox(height: 12),
+
+              // BRAND DROPDOWN
+              DropdownButtonFormField<String>(
+                value: selectedBrand,
+                dropdownColor: const Color(0xFF1A2230),
+                style: const TextStyle(color: Colors.white),
+                decoration: const InputDecoration(
+                  labelText: 'Brand',
+                  labelStyle: TextStyle(color: Colors.white70),
+                  enabledBorder: OutlineInputBorder(
+                    borderSide: BorderSide(color: Colors.white24),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderSide: BorderSide(
+                      color: Color(0xFF3D7BFF),
+                    ),
+                  ),
+                ),
+                hint: const Text(
+                  'Select a brand',
+                  style: TextStyle(color: Colors.white54),
+                ),
+                items: selectedCategory == null ||
+                        categoryBrands[selectedCategory] == null
+                    ? []
+                    : categoryBrands[selectedCategory]!.map((brand) {
+                        return DropdownMenuItem(
+                          value: brand,
+                          child: Text(brand),
+                        );
+                      }).toList(),
+                onChanged: isSaving || selectedCategory == null
+                    ? null
+                    : (value) {
+                        setState(() {
+                          selectedBrand = value;
+                        });
+                      },
+              ),
+              const SizedBox(height: 12),
+
               buildField(
                 descriptionController,
                 'Product Description',
@@ -1097,6 +1244,7 @@ class _EditProductDialogState extends State<EditProductDialog> {
                 'Stock Quantity',
                 isNumber: true,
               ),
+
               CheckboxListTile(
                 value: isFeatured,
                 activeColor: const Color(0xFF3D7BFF),
