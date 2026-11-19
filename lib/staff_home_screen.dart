@@ -15,6 +15,11 @@ class StaffHomeScreen extends StatefulWidget {
 class _StaffHomeScreenState extends State<StaffHomeScreen> {
   int selectedIndex = 0;
 
+  final TextEditingController searchController = TextEditingController();
+  String searchQuery = '';
+  late final Stream<QuerySnapshot> productsStream =
+      FirebaseFirestore.instance.collection('products').snapshots();
+
   final List<String> pageTitles = [
     'Manage Products',
     'Manage Users',
@@ -36,9 +41,7 @@ class _StaffHomeScreenState extends State<StaffHomeScreen> {
           ),
           actions: [
             TextButton(
-              onPressed: () {
-                Navigator.pop(dialogContext, false);
-              },
+              onPressed: () => Navigator.pop(dialogContext, false),
               child: const Text('Cancel'),
             ),
             ElevatedButton(
@@ -46,9 +49,7 @@ class _StaffHomeScreenState extends State<StaffHomeScreen> {
                 backgroundColor: Colors.red,
                 foregroundColor: Colors.white,
               ),
-              onPressed: () {
-                Navigator.pop(dialogContext, true);
-              },
+              onPressed: () => Navigator.pop(dialogContext, true),
               child: const Text('Log Out'),
             ),
           ],
@@ -119,6 +120,27 @@ class _StaffHomeScreenState extends State<StaffHomeScreen> {
     }
   }
 
+  void openEditProduct(
+    String productId,
+    Map<String, dynamic> product,
+  ) {
+    showDialog(
+      context: context,
+      builder: (dialogContext) {
+        return EditProductDialog(
+          productId: productId,
+          product: product,
+        );
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    searchController.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -152,8 +174,7 @@ class _StaffHomeScreenState extends State<StaffHomeScreen> {
           : null,
       body: selectedIndex == 0
           ? StreamBuilder<QuerySnapshot>(
-              stream:
-                  FirebaseFirestore.instance.collection('products').snapshots(),
+              stream: productsStream,
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(
@@ -183,135 +204,244 @@ class _StaffHomeScreenState extends State<StaffHomeScreen> {
 
                 final products = snapshot.data!.docs;
 
-                return ListView.builder(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: products.length,
-                  itemBuilder: (context, index) {
-                    final product =
-                        products[index].data() as Map<String, dynamic>;
+                final filteredProducts = products.where((doc) {
+                  final product = doc.data() as Map<String, dynamic>;
 
-                    final imageUrl = product['imageUrl'] as String?;
-                    final price = (product['price'] as num?)?.toDouble() ?? 0;
+                  final name = (product['name'] ?? '').toString().toLowerCase();
+                  final brand =
+                      (product['brand'] ?? '').toString().toLowerCase();
+                  final category =
+                      (product['category'] ?? '').toString().toLowerCase();
 
-                    return Card(
-                      color: const Color(0xFF1A2230),
-                      margin: const EdgeInsets.only(bottom: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                        onTap: () {
-                          showDialog(
-                            context: context,
-                            builder: (dialogContext) {
-                              return EditProductDialog(
-                                productId: products[index].id,
-                                product: product,
-                              );
-                            },
-                          );
+                  final query = searchQuery.toLowerCase();
+
+                  return name.contains(query) ||
+                      brand.contains(query) ||
+                      category.contains(query);
+                }).toList();
+
+                return Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                      child: TextField(
+                        controller: searchController,
+                        onChanged: (value) {
+                          setState(() {
+                            searchQuery = value.trim();
+                          });
                         },
-                        child: Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 105,
-                                height: 105,
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF0D1117),
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: imageUrl != null && imageUrl.isNotEmpty
-                                    ? Image.network(
-                                        imageUrl,
-                                        fit: BoxFit.contain,
-                                        errorBuilder:
-                                            (context, error, stackTrace) {
-                                          return const Icon(
-                                            Icons.image_not_supported_outlined,
-                                            color: Colors.white54,
-                                            size: 35,
-                                          );
-                                        },
-                                      )
-                                    : const Icon(
-                                        Icons.image_outlined,
-                                        color: Colors.white54,
-                                        size: 35,
-                                      ),
-                              ),
-                              const SizedBox(width: 14),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      product['brand'] ?? 'Unknown Brand',
-                                      style: const TextStyle(
-                                        color: Colors.white70,
-                                        fontSize: 13,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 5),
-                                    Text(
-                                      product['name'] ?? 'Unnamed Product',
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 8),
-                                    Text(
-                                      'RM ${price.toStringAsFixed(2)}',
-                                      style: const TextStyle(
-                                        color: Color(0xFF3D7BFF),
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 5),
-                                    Text(
-                                      'Stock: ${product['stock'] ?? 0}',
-                                      style: const TextStyle(
-                                        color: Colors.white54,
-                                        fontSize: 12,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(
-                                    Icons.edit_outlined,
+                        style: const TextStyle(color: Colors.white),
+                        decoration: InputDecoration(
+                          hintText: 'Search by product, brand or category...',
+                          hintStyle: const TextStyle(color: Colors.white54),
+                          prefixIcon: const Icon(
+                            Icons.search,
+                            color: Colors.white54,
+                          ),
+                          suffixIcon: searchQuery.isEmpty
+                              ? null
+                              : IconButton(
+                                  icon: const Icon(
+                                    Icons.clear,
                                     color: Colors.white54,
                                   ),
-                                  const SizedBox(width: 12),
-                                  IconButton(
-                                    icon: const Icon(
-                                      Icons.delete_outline,
-                                      color: Colors.redAccent,
-                                    ),
-                                    tooltip: 'Delete Product',
-                                    onPressed: () {
-                                      deleteProduct(
-                                        products[index].id,
-                                        product['name'] ?? 'Unnamed Product',
-                                      );
-                                    },
-                                  ),
-                                ],
-                              ),
-                            ],
+                                  onPressed: () {
+                                    searchController.clear();
+                                    setState(() {
+                                      searchQuery = '';
+                                    });
+                                  },
+                                ),
+                          filled: true,
+                          fillColor: const Color(0xFF1A2230),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide.none,
                           ),
                         ),
                       ),
-                    );
-                  },
+                    ),
+                    Expanded(
+                      child: filteredProducts.isEmpty
+                          ? const Center(
+                              child: Text(
+                                'No matching products found.',
+                                style: TextStyle(color: Colors.white70),
+                              ),
+                            )
+                          : ListView.builder(
+                              padding: const EdgeInsets.all(16),
+                              itemCount: filteredProducts.length,
+                              itemBuilder: (context, index) {
+                                final document = filteredProducts[index];
+                                final product =
+                                    document.data() as Map<String, dynamic>;
+
+                                final productId = document.id;
+                                final productName =
+                                    product['name']?.toString() ??
+                                        'Unnamed Product';
+                                final brand = product['brand']?.toString() ??
+                                    'Unknown Brand';
+                                final category =
+                                    product['category']?.toString() ??
+                                        'No Category';
+                                final price = double.tryParse(
+                                      product['price']?.toString() ?? '',
+                                    ) ??
+                                    0;
+                                final stock = int.tryParse(
+                                      product['stock']?.toString() ?? '',
+                                    ) ??
+                                    0;
+                                final imageUrl =
+                                    product['imageUrl']?.toString() ?? '';
+
+                                return Card(
+                                  color: const Color(0xFF1A2230),
+                                  margin: const EdgeInsets.only(bottom: 12),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(12),
+                                    child: Row(
+                                      children: [
+                                        ClipRRect(
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                          child: Container(
+                                            width: 85,
+                                            height: 85,
+                                            color: const Color(0xFF0D1117),
+                                            child: imageUrl.isNotEmpty
+                                                ? Image.network(
+                                                    imageUrl,
+                                                    fit: BoxFit.contain,
+                                                    errorBuilder: (
+                                                      context,
+                                                      error,
+                                                      stackTrace,
+                                                    ) {
+                                                      return const Icon(
+                                                        Icons
+                                                            .image_not_supported_outlined,
+                                                        color: Colors.white54,
+                                                        size: 35,
+                                                      );
+                                                    },
+                                                  )
+                                                : const Icon(
+                                                    Icons
+                                                        .image_not_supported_outlined,
+                                                    color: Colors.white54,
+                                                    size: 35,
+                                                  ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                brand,
+                                                style: const TextStyle(
+                                                  color: Colors.white70,
+                                                  fontSize: 12,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 4),
+                                              Text(
+                                                productName,
+                                                style: const TextStyle(
+                                                  color: Colors.white,
+                                                  fontWeight: FontWeight.bold,
+                                                  fontSize: 14,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 4),
+                                              Text(
+                                                category,
+                                                style: const TextStyle(
+                                                  color: Colors.white54,
+                                                  fontSize: 12,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 4),
+                                              Text(
+                                                'RM ${price.toStringAsFixed(2)}',
+                                                style: const TextStyle(
+                                                  color: Color(0xFF3D7BFF),
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                              ),
+                                              Text(
+                                                'Stock: $stock',
+                                                style: const TextStyle(
+                                                  color: Colors.white70,
+                                                  fontSize: 12,
+                                                ),
+                                              ),
+                                              if (product['isFeatured'] == true)
+                                                const Padding(
+                                                  padding:
+                                                      EdgeInsets.only(top: 4),
+                                                  child: Text(
+                                                    'Featured Product',
+                                                    style: TextStyle(
+                                                      color: Colors.amber,
+                                                      fontSize: 11,
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                    ),
+                                                  ),
+                                                ),
+                                            ],
+                                          ),
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            IconButton(
+                                              tooltip: 'Edit Product',
+                                              icon: const Icon(
+                                                Icons.edit_outlined,
+                                                color: Color(0xFF3D7BFF),
+                                              ),
+                                              onPressed: () {
+                                                openEditProduct(
+                                                  productId,
+                                                  product,
+                                                );
+                                              },
+                                            ),
+                                            IconButton(
+                                              tooltip: 'Delete Product',
+                                              icon: const Icon(
+                                                Icons.delete_outline,
+                                                color: Colors.redAccent,
+                                              ),
+                                              onPressed: () {
+                                                deleteProduct(
+                                                  productId,
+                                                  productName,
+                                                );
+                                              },
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                    ),
+                  ],
                 );
               },
             )
