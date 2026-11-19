@@ -286,9 +286,7 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
             style: const TextStyle(color: Colors.white),
             decoration: const InputDecoration(
               labelText: 'Phone Number',
-              hintText: '+60123456789',
               labelStyle: TextStyle(color: Colors.white70),
-              hintStyle: TextStyle(color: Colors.white38),
             ),
           ),
           actions: [
@@ -305,23 +303,42 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
       },
     );
 
-    final phone = phoneController.text.trim();
+    String phone = phoneController.text.trim();
+
+// Remove spaces, dashes and brackets.
+    phone = phone.replaceAll(RegExp(r'[\s()-]'), '');
+
+// Automatically convert Malaysian numbers.
+    if (phone.startsWith('0')) {
+      phone = '+60${phone.substring(1)}';
+    } else if (phone.startsWith('60')) {
+      phone = '+$phone';
+    } else if (!phone.startsWith('+')) {
+      phone = '+60$phone';
+    }
+
+    await Future.delayed(const Duration(milliseconds: 300));
+
     phoneController.dispose();
 
     if (result != true) return;
 
-    if (!RegExp(r'^\+[1-9]\d{7,14}$').hasMatch(phone)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Enter a valid number with country code.'),
-        ),
-      );
-      return;
+    String formattedPhone = phone.replaceAll(
+      RegExp(r'[\s()-]'),
+      '',
+    );
+
+    if (formattedPhone.startsWith('0')) {
+      formattedPhone = '+60${formattedPhone.substring(1)}';
+    } else if (formattedPhone.startsWith('60')) {
+      formattedPhone = '+$formattedPhone';
+    } else if (!formattedPhone.startsWith('+')) {
+      formattedPhone = '+60$formattedPhone';
     }
 
     try {
       await FirebaseAuth.instance.verifyPhoneNumber(
-        phoneNumber: phone,
+        phoneNumber: formattedPhone,
         verificationCompleted: (PhoneAuthCredential credential) async {
           await FirebaseAuth.instance.currentUser
               ?.updatePhoneNumber(credential);
@@ -331,6 +348,9 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
           if (mounted) setState(() {});
         },
         verificationFailed: (FirebaseAuthException e) {
+          debugPrint('PHONE AUTH ERROR: ${e.code}');
+          debugPrint('PHONE AUTH MESSAGE: ${e.message}');
+
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
@@ -374,6 +394,9 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
           );
 
           final code = codeController.text.trim();
+
+          await Future.delayed(const Duration(milliseconds: 300));
+
           codeController.dispose();
 
           if (codeResult != true) return;
