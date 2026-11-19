@@ -248,8 +248,8 @@ class _StaffHomeScreenState extends State<StaffHomeScreen> {
             style: TextStyle(color: Colors.white),
           ),
           content: Text(
-            'Are you sure you want to delete $userName from the users database? '
-            'This will not delete their Firebase Authentication account.',
+            'Are you sure you want to delete $userName? '
+            'This account will no longer be able to access the PC Store.',
             style: const TextStyle(color: Colors.white70),
           ),
           actions: [
@@ -273,13 +273,16 @@ class _StaffHomeScreenState extends State<StaffHomeScreen> {
     if (confirm != true || !mounted) return;
 
     try {
-      await FirebaseFirestore.instance.collection('users').doc(userId).delete();
+      await FirebaseFirestore.instance.collection('users').doc(userId).update({
+        'isDeleted': true,
+        'deletedAt': FieldValue.serverTimestamp(),
+      });
 
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('User record deleted successfully!'),
+          content: Text('User deleted successfully!'),
         ),
       );
     } catch (e) {
@@ -753,7 +756,8 @@ class _StaffHomeScreenState extends State<StaffHomeScreen> {
 
                 final customerDocs = snapshot.data!.docs.where((doc) {
                   final user = doc.data() as Map<String, dynamic>;
-                  return user['role'] == 'customer';
+                  return user['role'] == 'customer' &&
+                      user['isDeleted'] != true;
                 }).toList();
 
                 final filteredUsers = customerDocs.where((doc) {

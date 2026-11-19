@@ -98,6 +98,9 @@ class AuthGate extends StatelessWidget {
               }
 
               final accountData = accountSnapshot.data?.data();
+              if (accountData?['isDeleted'] == true) {
+                return const DeletedAccountScreen();
+              }
 
               // Check whether the account is blocked.
               if (accountData?['isBlocked'] == true) {
@@ -123,6 +126,55 @@ class AuthGate extends StatelessWidget {
 
         return const AuthScreen();
       },
+    );
+  }
+}
+
+class DeletedAccountScreen extends StatelessWidget {
+  const DeletedAccountScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFF0D1117),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(
+                Icons.person_off,
+                color: Colors.redAccent,
+                size: 80,
+              ),
+              const SizedBox(height: 24),
+              const Text(
+                'Account Deleted',
+                style: TextStyle(
+                  fontSize: 26,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'This account is no longer available. '
+                'Please contact the store administrator.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.white70),
+              ),
+              const SizedBox(height: 28),
+              ElevatedButton(
+                onPressed: () async {
+                  await FirebaseAuth.instance.signOut();
+                },
+                child: const Text('Sign Out'),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
