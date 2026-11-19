@@ -20,7 +20,7 @@ class _CartScreenState extends State<CartScreen> {
 
     for (final item in widget.cartItems) {
       final product = item['product'] as Map<String, dynamic>;
-      final quantity = item['quantity'] as int;
+      final quantity = (item['quantity'] as num).toInt();
 
       total += ((product['price'] as num?)?.toDouble() ?? 0) * quantity;
     }
@@ -116,7 +116,7 @@ class _CartScreenState extends State<CartScreen> {
                     itemBuilder: (context, index) {
                       final item = widget.cartItems[index];
                       final product = item['product'] as Map<String, dynamic>;
-                      final quantity = item['quantity'] as int;
+                      final quantity = (item['quantity'] as num).toInt();
                       final stock = (product['stock'] as num?)?.toInt() ?? 0;
                       final price = (product['price'] as num?)?.toDouble() ?? 0;
 
