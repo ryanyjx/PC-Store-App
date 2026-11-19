@@ -1,5 +1,3 @@
-// ignore_for_file: prefer_const_constructors
-
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
@@ -135,60 +133,25 @@ class _HomeScreenState extends State<HomeScreen> {
     int count = 0;
 
     for (final item in cartItems) {
-      count += item['quantity'] as int;
+      count += (item['quantity'] as num).toInt();
     }
 
     return count;
   }
 
-  final List<Map<String, dynamic>> products = [
-    {
-      'name': 'GeForce RTX 5070 Gaming Trio White',
-      'brand': 'MSI',
-      'price': 2899.00,
-      'image': 'assets/images/MSI GeForce RTX 5070 Gaming Trio White.png',
-      'description':
-          'Powered by NVIDIA Blackwell architecture, the MSI GeForce RTX 5070 delivers excellent gaming performance with ray tracing, DLSS 4 and advanced graphics capabilities. Ideal for high-quality gaming and demanding creative workloads.',
-      'category': 'GPU',
-      'stock': 10,
-    },
-    {
-      'name': 'Ryzen 7 9800X3D',
-      'brand': 'AMD',
-      'price': 2199.00,
-      'image': 'assets/images/AMD_Ryzen_7_9800X3D.png',
-      'category': 'CPU',
-      'description':
-          'A powerful 8-core, 16-thread desktop processor featuring AMD 3D V-Cache technology. Designed for exceptional gaming performance, smooth multitasking and demanding applications.',
-      'stock': 15,
-    },
-    {
-      'name': 'Vengeance DDR5 32GB',
-      'brand': 'Corsair',
-      'price': 599.00,
-      'image': 'assets/images/Vengeance-RGB-DDR5.png',
-      'category': 'RAM',
-      'description':
-          'High-performance DDR5 memory designed for modern gaming PCs and demanding workloads. Offers fast data transfer speeds, improved efficiency and reliable multitasking performance.',
-      'stock': 20,
-    },
-    {
-      'name': 'Samsung 990 PRO 2TB',
-      'brand': 'Samsung',
-      'price': 799.00,
-      'image': 'assets/images/SamSung_990_Pro_2TB_SSD.png',
-      'category': 'Storage',
-      'description':
-          'A high-performance PCIe 4.0 NVMe SSD offering exceptional read and write speeds. Perfect for faster game loading, quick file transfers and responsive system performance, with 2TB of storage capacity.',
-      'stock': 15,
-    },
-  ];
-
   void addToCart(Map<String, dynamic> product, int quantity) {
     setState(() {
-      final existingIndex = cartItems.indexWhere(
-        (item) => item['product']['name'] == product['name'],
-      );
+      final productId = product['productId'];
+
+      final existingIndex = cartItems.indexWhere((item) {
+        final existingProduct = item['product'] as Map<String, dynamic>;
+
+        if (productId != null && existingProduct['productId'] != null) {
+          return existingProduct['productId'] == productId;
+        }
+
+        return existingProduct['name'] == product['name'];
+      });
 
       if (existingIndex != -1) {
         cartItems[existingIndex]['quantity'] += quantity;
@@ -264,7 +227,8 @@ class _HomeScreenState extends State<HomeScreen> {
           'name': product['name'],
           'brand': product['brand'],
           'price': product['price'],
-          'image': product['image'],
+          'image': product['image'] ?? '',
+          'imageUrl': product['imageUrl'] ?? '',
           'quantity': item['quantity'],
         };
       }).toList();
@@ -307,7 +271,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Purchase confirmed! You earned $pointsEarned points.'),
+          content: Text(
+            'Purchase confirmed! You earned $pointsEarned points.',
+          ),
         ),
       );
     } catch (e) {
@@ -327,208 +293,256 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final displayedProducts = products;
-
-    return Scaffold(
-      appBar: selectedIndex == 1 ||
-              selectedIndex == 2 ||
-              selectedIndex == 3 ||
-              selectedIndex == 4
-          ? null
-          : AppBar(
-              backgroundColor: const Color(0xFF0D1117),
-              title: const Row(
-                children: [
-                  Icon(
-                    Icons.computer,
-                    color: Color(0xFF3D7BFF),
-                    size: 28,
-                  ),
-                  SizedBox(width: 10),
-                  Text(
-                    'PC STORE',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 1.5,
-                    ),
-                  ),
+  Widget buildHomePage(List<Map<String, dynamic>> products) {
+    return SafeArea(
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          const Text(
+            'BUILD YOUR',
+            style: TextStyle(
+              fontSize: 28,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const Text(
+            'DREAM PC.',
+            style: TextStyle(
+              fontSize: 28,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFF3D7BFF),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Find the perfect components for your setup.',
+            style: TextStyle(
+              color: Colors.grey[400],
+              fontSize: 14,
+            ),
+          ),
+          const SizedBox(height: 24),
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [
+                  Color(0xFF1749A5),
+                  Color(0xFF3D7BFF),
                 ],
               ),
-              actions: [
-                IconButton(
-                  onPressed: () {},
-                  icon: const Icon(Icons.notifications_outlined),
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'UPGRADE YOUR SETUP',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 1.2,
+                  ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(height: 10),
+                const Text(
+                  'POWER UP\nYOUR GAMING.',
+                  style: TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                ElevatedButton(
+                  onPressed: () {
+                    setState(() {
+                      selectedIndex = 1;
+                    });
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: Colors.black,
+                  ),
+                  child: const Text('Shop Now'),
+                ),
               ],
             ),
-      body: selectedIndex == 1
-          ? ProductsScreen(
-              products: products,
-              onAddToCart: addToCart,
+          ),
+          const SizedBox(height: 28),
+          const Text(
+            'Featured Products',
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 16),
+          if (products.isEmpty)
+            const Center(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Text(
+                  'No products available yet.',
+                  style: TextStyle(color: Colors.white54),
+                ),
+              ),
             )
-          : selectedIndex == 2
-              ? CartScreen(
-                  cartItems: cartItems,
-                  onCheckout: checkout,
-                )
-              : selectedIndex == 3
-                  ? const OrderHistoryScreen()
-                  : selectedIndex == 4
-                      ? const ProfileScreen()
-                      : SafeArea(
-                          child: ListView(
-                            padding: const EdgeInsets.all(16),
-                            children: [
-                              const Text(
-                                'BUILD YOUR',
-                                style: TextStyle(
-                                  fontSize: 28,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              const Text(
-                                'DREAM PC.',
-                                style: TextStyle(
-                                  fontSize: 28,
-                                  fontWeight: FontWeight.bold,
-                                  color: Color(0xFF3D7BFF),
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                'Find the perfect components for your setup.',
-                                style: TextStyle(
-                                  color: Colors.grey[400],
-                                  fontSize: 14,
-                                ),
-                              ),
-                              const SizedBox(height: 24),
-                              Container(
-                                padding: const EdgeInsets.all(20),
-                                decoration: BoxDecoration(
-                                  gradient: const LinearGradient(
-                                    colors: [
-                                      Color(0xFF1749A5),
-                                      Color(0xFF3D7BFF),
-                                    ],
-                                  ),
-                                  borderRadius: BorderRadius.circular(18),
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const Text(
-                                      'UPGRADE YOUR SETUP',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.bold,
-                                        letterSpacing: 1.2,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 10),
-                                    const Text(
-                                      'POWER UP\nYOUR GAMING.',
-                                      style: TextStyle(
-                                        fontSize: 24,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 14),
-                                    ElevatedButton(
-                                      onPressed: () {
-                                        setState(() {
-                                          selectedIndex = 1;
-                                        });
-                                      },
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor: Colors.white,
-                                        foregroundColor: Colors.black,
-                                      ),
-                                      child: const Text('Shop Now'),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(height: 28),
-                              const Text(
-                                'Featured Products',
-                                style: TextStyle(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              const SizedBox(height: 16),
-                              GridView.builder(
-                                shrinkWrap: true,
-                                physics: const NeverScrollableScrollPhysics(),
-                                itemCount: displayedProducts.length,
-                                gridDelegate:
-                                    const SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: 2,
-                                  crossAxisSpacing: 12,
-                                  mainAxisSpacing: 12,
-                                  childAspectRatio: 0.78,
-                                ),
-                                itemBuilder: (context, index) {
-                                  final product = displayedProducts[index];
+          else
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: products.length,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 12,
+                childAspectRatio: 0.78,
+              ),
+              itemBuilder: (context, index) {
+                final product = products[index];
 
-                                  return ProductCard(
-                                    product: product,
-                                    onAddToCart: addToCart,
-                                  );
-                                },
-                              ),
-                            ],
-                          ),
-                        ),
-      bottomNavigationBar: NavigationBar(
-        backgroundColor: const Color(0xFF151C27),
-        indicatorColor: const Color(0xFF263F70),
-        selectedIndex: selectedIndex,
-        onDestinationSelected: (index) {
-          setState(() {
-            selectedIndex = index;
-          });
-        },
-        destinations: [
-          NavigationDestination(
-            icon: const Icon(Icons.home_outlined),
-            selectedIcon: const Icon(Icons.home),
-            label: 'Home',
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.grid_view),
-            selectedIcon: const Icon(Icons.grid_view),
-            label: 'Products',
-          ),
-          NavigationDestination(
-            icon: Badge(
-              label: Text('$cartItemCount'),
-              isLabelVisible: cartItemCount > 0,
-              child: const Icon(Icons.shopping_cart_outlined),
+                return ProductCard(
+                  product: product,
+                  onAddToCart: addToCart,
+                );
+              },
             ),
-            selectedIcon: Badge(
-              label: Text('$cartItemCount'),
-              isLabelVisible: cartItemCount > 0,
-              child: const Icon(Icons.shopping_cart),
-            ),
-            label: 'Cart',
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.history),
-            selectedIcon: const Icon(Icons.history),
-            label: 'History',
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.person_outline),
-            selectedIcon: const Icon(Icons.person),
-            label: 'Profile',
-          ),
         ],
       ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance.collection('products').snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Scaffold(
+            backgroundColor: const Color(0xFF0D1117),
+            body: Center(
+              child: Text(
+                'Unable to load products: ${snapshot.error}',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white),
+              ),
+            ),
+          );
+        }
+
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Scaffold(
+            backgroundColor: Color(0xFF0D1117),
+            body: Center(
+              child: CircularProgressIndicator(
+                color: Color(0xFF3D7BFF),
+              ),
+            ),
+          );
+        }
+
+        final products = snapshot.data!.docs.map((doc) {
+          return <String, dynamic>{
+            ...doc.data(),
+            'productId': doc.id,
+          };
+        }).toList();
+
+        return Scaffold(
+          appBar: selectedIndex == 1 ||
+                  selectedIndex == 2 ||
+                  selectedIndex == 3 ||
+                  selectedIndex == 4
+              ? null
+              : AppBar(
+                  backgroundColor: const Color(0xFF0D1117),
+                  title: const Row(
+                    children: [
+                      Icon(
+                        Icons.computer,
+                        color: Color(0xFF3D7BFF),
+                        size: 28,
+                      ),
+                      SizedBox(width: 10),
+                      Text(
+                        'PC STORE',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 1.5,
+                        ),
+                      ),
+                    ],
+                  ),
+                  actions: [
+                    IconButton(
+                      onPressed: () {},
+                      icon: const Icon(Icons.notifications_outlined),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                ),
+          body: selectedIndex == 1
+              ? ProductsScreen(
+                  products: products,
+                  onAddToCart: addToCart,
+                )
+              : selectedIndex == 2
+                  ? CartScreen(
+                      cartItems: cartItems,
+                      onCheckout: checkout,
+                    )
+                  : selectedIndex == 3
+                      ? const OrderHistoryScreen()
+                      : selectedIndex == 4
+                          ? const ProfileScreen()
+                          : buildHomePage(products),
+          bottomNavigationBar: NavigationBar(
+            backgroundColor: const Color(0xFF151C27),
+            indicatorColor: const Color(0xFF263F70),
+            selectedIndex: selectedIndex,
+            onDestinationSelected: (index) {
+              setState(() {
+                selectedIndex = index;
+              });
+            },
+            destinations: [
+              NavigationDestination(
+                icon: const Icon(Icons.home_outlined),
+                selectedIcon: const Icon(Icons.home),
+                label: 'Home',
+              ),
+              NavigationDestination(
+                icon: const Icon(Icons.grid_view),
+                selectedIcon: const Icon(Icons.grid_view),
+                label: 'Products',
+              ),
+              NavigationDestination(
+                icon: Badge(
+                  label: Text('$cartItemCount'),
+                  isLabelVisible: cartItemCount > 0,
+                  child: const Icon(Icons.shopping_cart_outlined),
+                ),
+                selectedIcon: Badge(
+                  label: Text('$cartItemCount'),
+                  isLabelVisible: cartItemCount > 0,
+                  child: const Icon(Icons.shopping_cart),
+                ),
+                label: 'Cart',
+              ),
+              NavigationDestination(
+                icon: const Icon(Icons.history),
+                selectedIcon: const Icon(Icons.history),
+                label: 'History',
+              ),
+              NavigationDestination(
+                icon: const Icon(Icons.person_outline),
+                selectedIcon: const Icon(Icons.person),
+                label: 'Profile',
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
@@ -543,8 +557,53 @@ class ProductCard extends StatelessWidget {
     required this.onAddToCart,
   });
 
+  Widget buildProductImage() {
+    final imageUrl = product['imageUrl']?.toString() ?? '';
+    final oldImage = product['image']?.toString() ?? '';
+
+    if (imageUrl.isNotEmpty) {
+      return Image.network(
+        imageUrl,
+        height: 120,
+        width: 120,
+        fit: BoxFit.contain,
+        errorBuilder: (context, error, stackTrace) {
+          return const Icon(
+            Icons.image_not_supported,
+            size: 50,
+            color: Colors.white54,
+          );
+        },
+      );
+    }
+
+    if (oldImage.isNotEmpty) {
+      return Image.asset(
+        oldImage,
+        height: 120,
+        width: 120,
+        fit: BoxFit.contain,
+        errorBuilder: (context, error, stackTrace) {
+          return const Icon(
+            Icons.image_not_supported,
+            size: 50,
+            color: Colors.white54,
+          );
+        },
+      );
+    }
+
+    return const Icon(
+      Icons.image_not_supported,
+      size: 50,
+      color: Colors.white54,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final price = (product['price'] as num?)?.toDouble() ?? 0;
+
     return InkWell(
       borderRadius: BorderRadius.circular(16),
       onTap: () {
@@ -569,30 +628,11 @@ class ProductCard extends StatelessWidget {
           children: [
             Expanded(
               child: Center(
-                child: product['image'] is String &&
-                        (product['image'] as String).isNotEmpty
-                    ? Image.asset(
-                        product['image'] as String,
-                        height: 120,
-                        width: 120,
-                        fit: BoxFit.contain,
-                        errorBuilder: (context, error, stackTrace) {
-                          return const Icon(
-                            Icons.image_not_supported,
-                            size: 50,
-                            color: Colors.white54,
-                          );
-                        },
-                      )
-                    : const Icon(
-                        Icons.image_not_supported,
-                        size: 50,
-                        color: Colors.white54,
-                      ),
+                child: buildProductImage(),
               ),
             ),
             Text(
-              product['brand'] as String,
+              product['brand']?.toString() ?? 'Unknown Brand',
               style: TextStyle(
                 color: Colors.grey[400],
                 fontSize: 12,
@@ -600,7 +640,7 @@ class ProductCard extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              product['name'] as String,
+              product['name']?.toString() ?? 'Unnamed Product',
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
@@ -610,7 +650,7 @@ class ProductCard extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              'RM ${(product['price'] as num).toStringAsFixed(2)}',
+              'RM ${price.toStringAsFixed(2)}',
               style: const TextStyle(
                 color: Color(0xFF3D7BFF),
                 fontSize: 15,
