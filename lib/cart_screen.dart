@@ -22,10 +22,49 @@ class _CartScreenState extends State<CartScreen> {
       final product = item['product'] as Map<String, dynamic>;
       final quantity = item['quantity'] as int;
 
-      total += (product['price'] as num) * quantity;
+      total += ((product['price'] as num?)?.toDouble() ?? 0) * quantity;
     }
 
     return total;
+  }
+
+  Widget buildProductImage(Map<String, dynamic> product) {
+    final imageUrl = product['imageUrl']?.toString() ?? '';
+    final oldImage = product['image']?.toString() ?? '';
+
+    if (imageUrl.isNotEmpty) {
+      return Image.network(
+        imageUrl,
+        fit: BoxFit.contain,
+        errorBuilder: (context, error, stackTrace) {
+          return const Icon(
+            Icons.image_not_supported,
+            color: Colors.white54,
+            size: 35,
+          );
+        },
+      );
+    }
+
+    if (oldImage.isNotEmpty) {
+      return Image.asset(
+        oldImage,
+        fit: BoxFit.contain,
+        errorBuilder: (context, error, stackTrace) {
+          return const Icon(
+            Icons.image_not_supported,
+            color: Colors.white54,
+            size: 35,
+          );
+        },
+      );
+    }
+
+    return const Icon(
+      Icons.image_not_supported,
+      color: Colors.white54,
+      size: 35,
+    );
   }
 
   @override
@@ -78,6 +117,8 @@ class _CartScreenState extends State<CartScreen> {
                       final item = widget.cartItems[index];
                       final product = item['product'] as Map<String, dynamic>;
                       final quantity = item['quantity'] as int;
+                      final stock = (product['stock'] as num?)?.toInt() ?? 0;
+                      final price = (product['price'] as num?)?.toDouble() ?? 0;
 
                       return Container(
                         margin: const EdgeInsets.only(bottom: 14),
@@ -91,17 +132,7 @@ class _CartScreenState extends State<CartScreen> {
                             SizedBox(
                               width: 90,
                               height: 90,
-                              child: Image.asset(
-                                product['image'] as String,
-                                fit: BoxFit.contain,
-                                errorBuilder: (context, error, stackTrace) {
-                                  return const Icon(
-                                    Icons.image_not_supported,
-                                    color: Colors.white54,
-                                    size: 35,
-                                  );
-                                },
-                              ),
+                              child: buildProductImage(product),
                             ),
                             const SizedBox(width: 14),
                             Expanded(
@@ -109,7 +140,8 @@ class _CartScreenState extends State<CartScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    product['brand'] as String,
+                                    product['brand']?.toString() ??
+                                        'Unknown Brand',
                                     style: const TextStyle(
                                       color: Colors.white54,
                                       fontSize: 12,
@@ -117,7 +149,8 @@ class _CartScreenState extends State<CartScreen> {
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
-                                    product['name'] as String,
+                                    product['name']?.toString() ??
+                                        'Unnamed Product',
                                     style: const TextStyle(
                                       fontWeight: FontWeight.bold,
                                       fontSize: 14,
@@ -125,7 +158,7 @@ class _CartScreenState extends State<CartScreen> {
                                   ),
                                   const SizedBox(height: 8),
                                   Text(
-                                    'RM ${(product['price'] as num).toStringAsFixed(2)}',
+                                    'RM ${price.toStringAsFixed(2)}',
                                     style: const TextStyle(
                                       color: Color(0xFF3D7BFF),
                                       fontWeight: FontWeight.bold,
@@ -153,15 +186,14 @@ class _CartScreenState extends State<CartScreen> {
                                         ),
                                       ),
                                       IconButton(
-                                        onPressed:
-                                            quantity < (product['stock'] as int)
-                                                ? () {
-                                                    setState(() {
-                                                      item['quantity'] =
-                                                          quantity + 1;
-                                                    });
-                                                  }
-                                                : null,
+                                        onPressed: quantity < stock
+                                            ? () {
+                                                setState(() {
+                                                  item['quantity'] =
+                                                      quantity + 1;
+                                                });
+                                              }
+                                            : null,
                                         icon: const Icon(Icons.add),
                                         iconSize: 18,
                                         visualDensity: VisualDensity.compact,

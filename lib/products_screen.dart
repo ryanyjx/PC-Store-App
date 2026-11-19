@@ -24,40 +24,82 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
   RangeValues priceRange = const RangeValues(0, 3000);
 
-  final List<String> categories = [
-    'All',
-    'CPU',
-    'GPU',
-    'RAM',
-    'Storage',
-  ];
+  List<String> get categories {
+    final values = widget.products
+        .map((product) => product['category']?.toString() ?? '')
+        .where((value) => value.isNotEmpty)
+        .toSet()
+        .toList()
+      ..sort();
 
-  final List<String> brands = [
-    'All',
-    'MSI',
-    'AMD',
-    'Corsair',
-    'Samsung',
-  ];
+    return ['All', ...values];
+  }
+
+  List<String> get brands {
+    final values = widget.products
+        .map((product) => product['brand']?.toString() ?? '')
+        .where((value) => value.isNotEmpty)
+        .toSet()
+        .toList()
+      ..sort();
+
+    return ['All', ...values];
+  }
 
   List<Map<String, dynamic>> get filteredProducts {
     return widget.products.where((product) {
-      final name = (product['name'] as String).toLowerCase();
-      final category = product['category'] as String;
-      final brand = product['brand'] as String;
-      final price = (product['price'] as num).toDouble();
+      final name = (product['name'] ?? '').toString().toLowerCase();
+      final category = (product['category'] ?? '').toString();
+      final brand = (product['brand'] ?? '').toString();
+      final price = (product['price'] as num?)?.toDouble() ?? 0;
 
       final matchesSearch = name.contains(searchQuery.toLowerCase());
-
       final matchesCategory =
           selectedCategory == 'All' || category == selectedCategory;
-
       final matchesBrand = selectedBrand == 'All' || brand == selectedBrand;
-
       final matchesPrice = price >= priceRange.start && price <= priceRange.end;
 
       return matchesSearch && matchesCategory && matchesBrand && matchesPrice;
     }).toList();
+  }
+
+  Widget buildProductImage(Map<String, dynamic> product) {
+    final imageUrl = product['imageUrl']?.toString() ?? '';
+    final oldImage = product['image']?.toString() ?? '';
+
+    if (imageUrl.isNotEmpty) {
+      return Image.network(
+        imageUrl,
+        fit: BoxFit.contain,
+        errorBuilder: (context, error, stackTrace) {
+          return const Icon(
+            Icons.image_not_supported,
+            size: 50,
+            color: Colors.white54,
+          );
+        },
+      );
+    }
+
+    if (oldImage.isNotEmpty) {
+      return Image.asset(
+        oldImage,
+        fit: BoxFit.contain,
+        errorBuilder: (context, error, stackTrace) {
+          return const Icon(
+            Icons.image_not_supported,
+            size: 50,
+            color: Colors.white54,
+          );
+        },
+      );
+    }
+
+    return const Icon(
+      Icons.image_not_supported,
+      size: 50,
+      color: Colors.white54,
+    );
   }
 
   @override
@@ -87,8 +129,6 @@ class _ProductsScreenState extends State<ProductsScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const SizedBox(height: 16),
-
-            // Search bar
             TextField(
               controller: searchController,
               onChanged: (value) {
@@ -107,10 +147,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                 ),
               ),
             ),
-
             const SizedBox(height: 20),
-
-            // Category and brand dropdowns
             Row(
               children: [
                 Expanded(
@@ -127,7 +164,9 @@ class _ProductsScreenState extends State<ProductsScreen> {
                       ),
                       const SizedBox(height: 8),
                       DropdownButtonFormField<String>(
-                        value: selectedCategory,
+                        value: categories.contains(selectedCategory)
+                            ? selectedCategory
+                            : 'All',
                         isExpanded: true,
                         decoration: InputDecoration(
                           filled: true,
@@ -145,7 +184,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                         }).toList(),
                         onChanged: (value) {
                           setState(() {
-                            selectedCategory = value!;
+                            selectedCategory = value ?? 'All';
                           });
                         },
                       ),
@@ -167,7 +206,9 @@ class _ProductsScreenState extends State<ProductsScreen> {
                       ),
                       const SizedBox(height: 8),
                       DropdownButtonFormField<String>(
-                        value: selectedBrand,
+                        value: brands.contains(selectedBrand)
+                            ? selectedBrand
+                            : 'All',
                         isExpanded: true,
                         decoration: InputDecoration(
                           filled: true,
@@ -185,7 +226,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                         }).toList(),
                         onChanged: (value) {
                           setState(() {
-                            selectedBrand = value!;
+                            selectedBrand = value ?? 'All';
                           });
                         },
                       ),
@@ -194,10 +235,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                 ),
               ],
             ),
-
             const SizedBox(height: 24),
-
-            // Price range
             const Text(
               'PRICE RANGE',
               style: TextStyle(
@@ -206,7 +244,6 @@ class _ProductsScreenState extends State<ProductsScreen> {
               ),
             ),
             const SizedBox(height: 8),
-
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -220,12 +257,11 @@ class _ProductsScreenState extends State<ProductsScreen> {
                 ),
               ],
             ),
-
             RangeSlider(
               values: priceRange,
               min: 0,
-              max: 3000,
-              divisions: 30,
+              max: 10000,
+              divisions: 100,
               activeColor: const Color(0xFF3D7BFF),
               onChanged: (values) {
                 setState(() {
@@ -233,9 +269,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                 });
               },
             ),
-
             const SizedBox(height: 20),
-
             Align(
               alignment: Alignment.centerRight,
               child: Text(
@@ -246,9 +280,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                 ),
               ),
             ),
-
             const SizedBox(height: 16),
-
             if (filteredProducts.isEmpty)
               const Padding(
                 padding: EdgeInsets.all(30),
@@ -272,6 +304,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                 ),
                 itemBuilder: (context, index) {
                   final product = filteredProducts[index];
+                  final price = (product['price'] as num?)?.toDouble() ?? 0;
 
                   return InkWell(
                     borderRadius: BorderRadius.circular(16),
@@ -297,20 +330,11 @@ class _ProductsScreenState extends State<ProductsScreen> {
                         children: [
                           Expanded(
                             child: Center(
-                              child: Image.asset(
-                                product['image'] as String,
-                                fit: BoxFit.contain,
-                                errorBuilder: (context, error, stackTrace) {
-                                  return const Icon(
-                                    Icons.image_not_supported,
-                                    size: 50,
-                                  );
-                                },
-                              ),
+                              child: buildProductImage(product),
                             ),
                           ),
                           Text(
-                            product['brand'] as String,
+                            product['brand']?.toString() ?? 'Unknown Brand',
                             style: const TextStyle(
                               color: Colors.grey,
                               fontSize: 12,
@@ -318,7 +342,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            product['name'] as String,
+                            product['name']?.toString() ?? 'Unnamed Product',
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
@@ -328,7 +352,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            'RM ${(product['price'] as num).toStringAsFixed(2)}',
+                            'RM ${price.toStringAsFixed(2)}',
                             style: const TextStyle(
                               color: Color(0xFF3D7BFF),
                               fontSize: 15,
