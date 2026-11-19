@@ -68,17 +68,13 @@ class AuthGate extends StatelessWidget {
         if (snapshot.hasData) {
           final user = snapshot.data!;
 
-          if (!user.emailVerified) {
-            return const VerificationScreen();
-          }
-
           return FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
             future: FirebaseFirestore.instance
                 .collection('users')
                 .doc(user.uid)
                 .get(),
-            builder: (context, roleSnapshot) {
-              if (roleSnapshot.connectionState == ConnectionState.waiting) {
+            builder: (context, accountSnapshot) {
+              if (accountSnapshot.connectionState == ConnectionState.waiting) {
                 return const Scaffold(
                   backgroundColor: Color(0xFF0D1117),
                   body: Center(
@@ -89,19 +85,32 @@ class AuthGate extends StatelessWidget {
                 );
               }
 
-              if (roleSnapshot.hasError) {
+              if (accountSnapshot.hasError) {
                 return const Scaffold(
                   backgroundColor: Color(0xFF0D1117),
                   body: Center(
                     child: Text(
-                      'Unable to load account permissions.',
+                      'Unable to load account information.',
                       style: TextStyle(color: Colors.white),
                     ),
                   ),
                 );
               }
 
-              final role = roleSnapshot.data?.data()?['role'];
+              final accountData = accountSnapshot.data?.data();
+
+              // Check whether the account is blocked.
+              if (accountData?['isBlocked'] == true) {
+                return const BlockedAccountScreen();
+              }
+
+              // Check email verification.
+              if (!user.emailVerified) {
+                return const VerificationScreen();
+              }
+
+              // Check account role.
+              final role = accountData?['role'];
 
               if (role == 'staff') {
                 return const StaffHomeScreen();
@@ -114,6 +123,60 @@ class AuthGate extends StatelessWidget {
 
         return const AuthScreen();
       },
+    );
+  }
+}
+
+class BlockedAccountScreen extends StatelessWidget {
+  const BlockedAccountScreen({super.key});
+
+  Future<void> signOut() async {
+    await FirebaseAuth.instance.signOut();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFF0D1117),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(
+                Icons.block,
+                color: Colors.redAccent,
+                size: 80,
+              ),
+              const SizedBox(height: 24),
+              const Text(
+                'Account Blocked',
+                style: TextStyle(
+                  fontSize: 26,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'Your account has been blocked by the store administrator. '
+                'Please contact the administrator for assistance.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Colors.white70,
+                  fontSize: 15,
+                ),
+              ),
+              const SizedBox(height: 28),
+              ElevatedButton(
+                onPressed: signOut,
+                child: const Text('Sign Out'),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

@@ -102,6 +102,9 @@ class _StaffHomeScreenState extends State<StaffHomeScreen> {
   late final Stream<QuerySnapshot> productsStream =
       FirebaseFirestore.instance.collection('products').snapshots();
 
+  late final Stream<QuerySnapshot> usersStream =
+      FirebaseFirestore.instance.collection('users').snapshots();
+
   final List<String> pageTitles = [
     'Manage Products',
     'Manage Users',
@@ -198,6 +201,92 @@ class _StaffHomeScreenState extends State<StaffHomeScreen> {
         SnackBar(
           content: Text('Failed to delete product: $e'),
         ),
+      );
+    }
+  }
+
+  Future<void> toggleUserBlock(
+    String userId,
+    bool currentlyBlocked,
+  ) async {
+    try {
+      await FirebaseFirestore.instance.collection('users').doc(userId).update({
+        'isBlocked': !currentlyBlocked,
+      });
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            currentlyBlocked
+                ? 'User unblocked successfully!'
+                : 'User blocked successfully!',
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to update user: $e')),
+      );
+    }
+  }
+
+  Future<void> deleteUser(
+    String userId,
+    String userName,
+  ) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          backgroundColor: const Color(0xFF1A2230),
+          title: const Text(
+            'Delete User?',
+            style: TextStyle(color: Colors.white),
+          ),
+          content: Text(
+            'Are you sure you want to delete $userName from the users database? '
+            'This will not delete their Firebase Authentication account.',
+            style: const TextStyle(color: Colors.white70),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Delete'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirm != true || !mounted) return;
+
+    try {
+      await FirebaseFirestore.instance.collection('users').doc(userId).delete();
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('User record deleted successfully!'),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to delete user: $e')),
       );
     }
   }
@@ -633,33 +722,227 @@ class _StaffHomeScreenState extends State<StaffHomeScreen> {
                 );
               },
             )
-          : Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    selectedIndex == 1
-                        ? Icons.people_outline
-                        : Icons.person_outline,
-                    size: 65,
-                    color: const Color(0xFF3D7BFF),
-                  ),
-                  const SizedBox(height: 20),
-                  Text(
-                    pageTitles[selectedIndex],
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
+          : StreamBuilder<QuerySnapshot>(
+              stream: usersStream,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(
+                    child: CircularProgressIndicator(
+                      color: Color(0xFF3D7BFF),
                     ),
-                  ),
-                  const SizedBox(height: 10),
-                  const Text(
-                    'Staff Portal',
-                    style: TextStyle(color: Colors.white70),
-                  ),
-                ],
-              ),
+                  );
+                }
+
+                if (snapshot.hasError) {
+                  return const Center(
+                    child: Text(
+                      'Unable to load users.',
+                      style: TextStyle(color: Colors.white),
+                    ),
+                  );
+                }
+
+                if (!snapshot.hasData) {
+                  return const Center(
+                    child: Text(
+                      'No users found.',
+                      style: TextStyle(color: Colors.white70),
+                    ),
+                  );
+                }
+
+                final customerDocs = snapshot.data!.docs.where((doc) {
+                  final user = doc.data() as Map<String, dynamic>;
+                  return user['role'] == 'customer';
+                }).toList();
+
+                final filteredUsers = customerDocs.where((doc) {
+                  final user = doc.data() as Map<String, dynamic>;
+
+                  final name =
+                      (user['fullName'] ?? '').toString().toLowerCase();
+                  final email = (user['email'] ?? '').toString().toLowerCase();
+
+                  final query = searchQuery.toLowerCase();
+
+                  return name.contains(query) || email.contains(query);
+                }).toList();
+
+                return Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: TextField(
+                        controller: searchController,
+                        onChanged: (value) {
+                          setState(() {
+                            searchQuery = value.trim();
+                          });
+                        },
+                        style: const TextStyle(color: Colors.white),
+                        decoration: InputDecoration(
+                          hintText: 'Search users by name or email...',
+                          hintStyle: const TextStyle(color: Colors.white54),
+                          prefixIcon: const Icon(
+                            Icons.search,
+                            color: Colors.white54,
+                          ),
+                          filled: true,
+                          fillColor: const Color(0xFF1A2230),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide.none,
+                          ),
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: filteredUsers.isEmpty
+                          ? const Center(
+                              child: Text(
+                                'No customers found.',
+                                style: TextStyle(color: Colors.white70),
+                              ),
+                            )
+                          : ListView.builder(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 16),
+                              itemCount: filteredUsers.length,
+                              itemBuilder: (context, index) {
+                                final document = filteredUsers[index];
+                                final user =
+                                    document.data() as Map<String, dynamic>;
+
+                                final userId = document.id;
+                                final name = user['fullName']?.toString() ??
+                                    'Unknown User';
+                                final email =
+                                    user['email']?.toString() ?? 'No email';
+                                final isBlocked = user['isBlocked'] == true;
+
+                                return Card(
+                                  color: const Color(0xFF1A2230),
+                                  margin: const EdgeInsets.only(bottom: 12),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(14),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            const CircleAvatar(
+                                              backgroundColor:
+                                                  Color(0xFF0D1117),
+                                              child: Icon(
+                                                Icons.person,
+                                                color: Color(0xFF3D7BFF),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 12),
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    name,
+                                                    style: const TextStyle(
+                                                      color: Colors.white,
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                      fontSize: 16,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(height: 4),
+                                                  Text(
+                                                    email,
+                                                    style: const TextStyle(
+                                                      color: Colors.white70,
+                                                      fontSize: 12,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                            Icon(
+                                              isBlocked
+                                                  ? Icons.block
+                                                  : Icons.check_circle,
+                                              color: isBlocked
+                                                  ? Colors.redAccent
+                                                  : Colors.green,
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 12),
+                                        Text(
+                                          isBlocked ? 'Blocked' : 'Active',
+                                          style: TextStyle(
+                                            color: isBlocked
+                                                ? Colors.redAccent
+                                                : Colors.green,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                        const Divider(color: Colors.white24),
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: OutlinedButton.icon(
+                                                onPressed: () {
+                                                  toggleUserBlock(
+                                                    userId,
+                                                    isBlocked,
+                                                  );
+                                                },
+                                                icon: Icon(
+                                                  isBlocked
+                                                      ? Icons.lock_open
+                                                      : Icons.block,
+                                                ),
+                                                label: Text(
+                                                  isBlocked
+                                                      ? 'Unblock'
+                                                      : 'Block',
+                                                ),
+                                                style: OutlinedButton.styleFrom(
+                                                  foregroundColor: isBlocked
+                                                      ? Colors.green
+                                                      : Colors.orange,
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 10),
+                                            Expanded(
+                                              child: OutlinedButton.icon(
+                                                onPressed: () {
+                                                  deleteUser(userId, name);
+                                                },
+                                                icon: const Icon(
+                                                    Icons.delete_outline),
+                                                label: const Text('Delete'),
+                                                style: OutlinedButton.styleFrom(
+                                                  foregroundColor:
+                                                      Colors.redAccent,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                    ),
+                  ],
+                );
+              },
             ),
       bottomNavigationBar: BottomNavigationBar(
         backgroundColor: const Color(0xFF1A2230),
