@@ -95,8 +95,10 @@ class _StaffHomeScreenState extends State<StaffHomeScreen> {
                   itemBuilder: (context, index) {
                     final product =
                         products[index].data() as Map<String, dynamic>;
+
                     final imageUrl = product['imageUrl'] as String?;
                     final price = (product['price'] as num?)?.toDouble() ?? 0;
+
                     return Card(
                       color: const Color(0xFF1A2230),
                       margin: const EdgeInsets.only(bottom: 14),
@@ -106,7 +108,15 @@ class _StaffHomeScreenState extends State<StaffHomeScreen> {
                       clipBehavior: Clip.antiAlias,
                       child: InkWell(
                         onTap: () {
-                          // We will add the editing screen in the next part.
+                          showDialog(
+                            context: context,
+                            builder: (dialogContext) {
+                              return EditProductDialog(
+                                productId: products[index].id,
+                                product: product,
+                              );
+                            },
+                          );
                         },
                         child: Padding(
                           padding: const EdgeInsets.all(12),
@@ -249,6 +259,10 @@ class _StaffHomeScreenState extends State<StaffHomeScreen> {
   }
 }
 
+// ======================================================
+// ADD PRODUCT DIALOG
+// ======================================================
+
 class AddProductDialog extends StatefulWidget {
   const AddProductDialog({super.key});
 
@@ -261,14 +275,35 @@ class _AddProductDialogState extends State<AddProductDialog> {
   bool isUploading = false;
 
   final ImagePicker imagePicker = ImagePicker();
+
+  final brandController = TextEditingController();
+  final nameController = TextEditingController();
+  final priceController = TextEditingController();
+  final stockController = TextEditingController();
+  final descriptionController = TextEditingController();
+
+  String? selectedCategory;
+
+  final List<String> categories = [
+    'GPU',
+    'CPU',
+    'RAM',
+    'Storage',
+    'Motherboard',
+    'Power Supply',
+    'Cooling',
+    'Case',
+  ];
+
   Future<void> pickProductImage() async {
     if (isUploading) return;
+
     final XFile? image = await imagePicker.pickImage(
       source: ImageSource.gallery,
       imageQuality: 80,
     );
 
-    if (image != null) {
+    if (image != null && mounted) {
       setState(() {
         selectedImage = File(image.path);
       });
@@ -330,7 +365,9 @@ class _AddProductDialogState extends State<AddProductDialog> {
       Navigator.pop(context);
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Product added successfully!')),
+        const SnackBar(
+          content: Text('Product added successfully!'),
+        ),
       );
     } catch (e) {
       if (!mounted) return;
@@ -347,20 +384,12 @@ class _AddProductDialogState extends State<AddProductDialog> {
     }
   }
 
-  final brandController = TextEditingController();
-  final nameController = TextEditingController();
-  String? selectedCategory;
-  final priceController = TextEditingController();
-  final stockController = TextEditingController();
-  final descriptionController = TextEditingController();
-  final formKey = GlobalKey<FormState>();
-
   @override
   void dispose() {
+    brandController.dispose();
     nameController.dispose();
     priceController.dispose();
     stockController.dispose();
-    brandController.dispose();
     descriptionController.dispose();
     super.dispose();
   }
@@ -429,27 +458,23 @@ class _AddProductDialogState extends State<AddProductDialog> {
                   borderSide: BorderSide(color: Color(0xFF3D7BFF)),
                 ),
               ),
-              items: const [
-                DropdownMenuItem(value: 'GPU', child: Text('GPU')),
-                DropdownMenuItem(value: 'CPU', child: Text('CPU')),
-                DropdownMenuItem(value: 'RAM', child: Text('RAM')),
-                DropdownMenuItem(value: 'Storage', child: Text('Storage')),
-                DropdownMenuItem(
-                    value: 'Motherboard', child: Text('Motherboard')),
-                DropdownMenuItem(
-                    value: 'Power Supply', child: Text('Power Supply')),
-                DropdownMenuItem(value: 'Cooling', child: Text('Cooling')),
-                DropdownMenuItem(value: 'Case', child: Text('Case')),
-              ],
+              items: categories.map((category) {
+                return DropdownMenuItem(
+                  value: category,
+                  child: Text(category),
+                );
+              }).toList(),
               onChanged: (value) {
                 setState(() {
                   selectedCategory = value;
                 });
               },
             ),
+            const SizedBox(height: 12),
             buildField(
               descriptionController,
               'Product Description',
+              maxLines: 4,
             ),
             buildField(
               priceController,
@@ -466,7 +491,7 @@ class _AddProductDialogState extends State<AddProductDialog> {
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.pop(context),
+          onPressed: isUploading ? null : () => Navigator.pop(context),
           child: const Text('Cancel'),
         ),
         ElevatedButton(
@@ -494,11 +519,360 @@ class _AddProductDialogState extends State<AddProductDialog> {
     TextEditingController controller,
     String label, {
     bool isNumber = false,
+    int maxLines = 1,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: TextField(
         controller: controller,
+        maxLines: maxLines,
+        keyboardType: isNumber
+            ? const TextInputType.numberWithOptions(decimal: true)
+            : TextInputType.text,
+        style: const TextStyle(color: Colors.white),
+        decoration: InputDecoration(
+          labelText: label,
+          labelStyle: const TextStyle(color: Colors.white70),
+          enabledBorder: const OutlineInputBorder(
+            borderSide: BorderSide(color: Colors.white24),
+          ),
+          focusedBorder: const OutlineInputBorder(
+            borderSide: BorderSide(color: Color(0xFF3D7BFF)),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ======================================================
+// EDIT PRODUCT DIALOG
+// ======================================================
+
+class EditProductDialog extends StatefulWidget {
+  final String productId;
+  final Map<String, dynamic> product;
+
+  const EditProductDialog({
+    super.key,
+    required this.productId,
+    required this.product,
+  });
+
+  @override
+  State<EditProductDialog> createState() => _EditProductDialogState();
+}
+
+class _EditProductDialogState extends State<EditProductDialog> {
+  File? selectedImage;
+  bool isSaving = false;
+
+  final ImagePicker imagePicker = ImagePicker();
+
+  late final TextEditingController brandController;
+  late final TextEditingController nameController;
+  late final TextEditingController descriptionController;
+  late final TextEditingController priceController;
+  late final TextEditingController stockController;
+
+  String? selectedCategory;
+
+  final List<String> categories = [
+    'GPU',
+    'CPU',
+    'RAM',
+    'Storage',
+    'Motherboard',
+    'Power Supply',
+    'Cooling',
+    'Case',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+
+    brandController = TextEditingController(
+      text: widget.product['brand'] ?? '',
+    );
+
+    nameController = TextEditingController(
+      text: widget.product['name'] ?? '',
+    );
+
+    descriptionController = TextEditingController(
+      text: widget.product['description'] ?? '',
+    );
+
+    priceController = TextEditingController(
+      text: widget.product['price']?.toString() ?? '',
+    );
+
+    stockController = TextEditingController(
+      text: widget.product['stock']?.toString() ?? '',
+    );
+
+    selectedCategory = widget.product['category'];
+  }
+
+  Future<void> pickProductImage() async {
+    if (isSaving) return;
+
+    final XFile? image = await imagePicker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 80,
+    );
+
+    if (image != null && mounted) {
+      setState(() {
+        selectedImage = File(image.path);
+      });
+    }
+  }
+
+  Future<void> updateProduct() async {
+    if (isSaving) return;
+
+    if (brandController.text.trim().isEmpty ||
+        nameController.text.trim().isEmpty ||
+        selectedCategory == null ||
+        descriptionController.text.trim().isEmpty ||
+        priceController.text.trim().isEmpty ||
+        stockController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please complete all product details.'),
+        ),
+      );
+      return;
+    }
+
+    final price = double.tryParse(priceController.text.trim());
+    final stock = int.tryParse(stockController.text.trim());
+
+    if (price == null || price <= 0 || stock == null || stock < 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Enter a valid price and stock quantity.'),
+        ),
+      );
+      return;
+    }
+
+    setState(() {
+      isSaving = true;
+    });
+
+    try {
+      String? imageUrl = widget.product['imageUrl'];
+
+      if (selectedImage != null) {
+        imageUrl = await CloudinaryService.uploadProductImage(
+          selectedImage!,
+        );
+      }
+
+      await FirebaseFirestore.instance
+          .collection('products')
+          .doc(widget.productId)
+          .update({
+        'brand': brandController.text.trim(),
+        'name': nameController.text.trim(),
+        'category': selectedCategory,
+        'description': descriptionController.text.trim(),
+        'price': price,
+        'stock': stock,
+        if (imageUrl != null) 'imageUrl': imageUrl,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+
+      if (!mounted) return;
+
+      Navigator.pop(context);
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Product updated successfully!'),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to update product: $e'),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          isSaving = false;
+        });
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    brandController.dispose();
+    nameController.dispose();
+    descriptionController.dispose();
+    priceController.dispose();
+    stockController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final imageUrl = widget.product['imageUrl'] as String?;
+
+    return AlertDialog(
+      backgroundColor: const Color(0xFF1A2230),
+      title: const Text(
+        'Edit Product',
+        style: TextStyle(color: Colors.white),
+      ),
+      content: SingleChildScrollView(
+        child: SizedBox(
+          width: 400,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              GestureDetector(
+                onTap: isSaving ? null : pickProductImage,
+                child: Container(
+                  height: 160,
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0D1117),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.white24),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: selectedImage != null
+                        ? Image.file(
+                            selectedImage!,
+                            fit: BoxFit.contain,
+                          )
+                        : imageUrl != null && imageUrl.isNotEmpty
+                            ? Image.network(
+                                imageUrl,
+                                fit: BoxFit.contain,
+                                errorBuilder: (context, error, stackTrace) {
+                                  return const Icon(
+                                    Icons.image_not_supported_outlined,
+                                    color: Colors.white54,
+                                    size: 40,
+                                  );
+                                },
+                              )
+                            : const Icon(
+                                Icons.add_photo_alternate_outlined,
+                                color: Color(0xFF3D7BFF),
+                                size: 40,
+                              ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              buildField(brandController, 'Brand'),
+              buildField(nameController, 'Product Name'),
+              DropdownButtonFormField<String>(
+                value: selectedCategory,
+                dropdownColor: const Color(0xFF1A2230),
+                style: const TextStyle(color: Colors.white),
+                decoration: const InputDecoration(
+                  labelText: 'Category',
+                  labelStyle: TextStyle(color: Colors.white70),
+                  enabledBorder: OutlineInputBorder(
+                    borderSide: BorderSide(color: Colors.white24),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderSide: BorderSide(
+                      color: Color(0xFF3D7BFF),
+                    ),
+                  ),
+                ),
+                items: [
+                  if (selectedCategory != null &&
+                      !categories.contains(selectedCategory))
+                    DropdownMenuItem(
+                      value: selectedCategory,
+                      child: Text(selectedCategory!),
+                    ),
+                  ...categories.map(
+                    (category) => DropdownMenuItem(
+                      value: category,
+                      child: Text(category),
+                    ),
+                  ),
+                ],
+                onChanged: isSaving
+                    ? null
+                    : (value) {
+                        setState(() {
+                          selectedCategory = value;
+                        });
+                      },
+              ),
+              const SizedBox(height: 12),
+              buildField(
+                descriptionController,
+                'Product Description',
+                maxLines: 4,
+              ),
+              buildField(
+                priceController,
+                'Price (RM)',
+                isNumber: true,
+              ),
+              buildField(
+                stockController,
+                'Stock Quantity',
+                isNumber: true,
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: isSaving ? null : () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        ElevatedButton(
+          onPressed: isSaving ? null : updateProduct,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: const Color(0xFF3D7BFF),
+            foregroundColor: Colors.white,
+          ),
+          child: isSaving
+              ? const SizedBox(
+                  height: 20,
+                  width: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                )
+              : const Text('Save Changes'),
+        ),
+      ],
+    );
+  }
+
+  Widget buildField(
+    TextEditingController controller,
+    String label, {
+    bool isNumber = false,
+    int maxLines = 1,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: TextField(
+        controller: controller,
+        maxLines: maxLines,
         keyboardType: isNumber
             ? const TextInputType.numberWithOptions(decimal: true)
             : TextInputType.text,
