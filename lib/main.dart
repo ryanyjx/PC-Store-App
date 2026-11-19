@@ -1,3 +1,5 @@
+// ignore_for_file: prefer_const_constructors
+
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
@@ -448,6 +450,10 @@ class _HomeScreenState extends State<HomeScreen> {
           };
         }).toList();
 
+        final featuredProducts = products.where((product) {
+          return product['isFeatured'] == true;
+        }).toList();
+
         return Scaffold(
           appBar: selectedIndex == 1 ||
                   selectedIndex == 2 ||
@@ -495,7 +501,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ? const OrderHistoryScreen()
                       : selectedIndex == 4
                           ? const ProfileScreen()
-                          : buildHomePage(products),
+                          : buildHomePage(featuredProducts),
           bottomNavigationBar: NavigationBar(
             backgroundColor: const Color(0xFF151C27),
             indicatorColor: const Color(0xFF263F70),

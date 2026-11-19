@@ -355,6 +355,7 @@ class _AddProductDialogState extends State<AddProductDialog> {
   final descriptionController = TextEditingController();
 
   String? selectedCategory;
+  bool isFeatured = false;
 
   final List<String> categories = [
     'GPU',
@@ -429,6 +430,7 @@ class _AddProductDialogState extends State<AddProductDialog> {
         'price': price,
         'stock': stock,
         'imageUrl': imageUrl,
+        'isFeatured': isFeatured,
         'createdAt': FieldValue.serverTimestamp(),
       });
 
@@ -558,6 +560,27 @@ class _AddProductDialogState extends State<AddProductDialog> {
               'Stock Quantity',
               isNumber: true,
             ),
+            CheckboxListTile(
+              value: isFeatured,
+              activeColor: const Color(0xFF3D7BFF),
+              checkColor: Colors.white,
+              contentPadding: EdgeInsets.zero,
+              title: const Text(
+                'Featured Product',
+                style: TextStyle(color: Colors.white),
+              ),
+              subtitle: const Text(
+                'Display this product on the customer Home page.',
+                style: TextStyle(color: Colors.white54),
+              ),
+              onChanged: isUploading
+                  ? null
+                  : (value) {
+                      setState(() {
+                        isFeatured = value ?? false;
+                      });
+                    },
+            ),
           ],
         ),
       ),
@@ -648,6 +671,7 @@ class _EditProductDialogState extends State<EditProductDialog> {
   late final TextEditingController stockController;
 
   String? selectedCategory;
+  bool isFeatured = false;
 
   final List<String> categories = [
     'GPU',
@@ -685,6 +709,7 @@ class _EditProductDialogState extends State<EditProductDialog> {
     );
 
     selectedCategory = widget.product['category'];
+    isFeatured = widget.product['isFeatured'] == true;
   }
 
   Future<void> pickProductImage() async {
@@ -754,6 +779,7 @@ class _EditProductDialogState extends State<EditProductDialog> {
         'description': descriptionController.text.trim(),
         'price': price,
         'stock': stock,
+        'isFeatured': isFeatured,
         if (imageUrl != null) 'imageUrl': imageUrl,
         'updatedAt': FieldValue.serverTimestamp(),
       });
@@ -903,6 +929,27 @@ class _EditProductDialogState extends State<EditProductDialog> {
                 stockController,
                 'Stock Quantity',
                 isNumber: true,
+              ),
+              CheckboxListTile(
+                value: isFeatured,
+                activeColor: const Color(0xFF3D7BFF),
+                checkColor: Colors.white,
+                contentPadding: EdgeInsets.zero,
+                title: const Text(
+                  'Featured Product',
+                  style: TextStyle(color: Colors.white),
+                ),
+                subtitle: const Text(
+                  'Display this product on the customer Home page.',
+                  style: TextStyle(color: Colors.white54),
+                ),
+                onChanged: isSaving
+                    ? null
+                    : (value) {
+                        setState(() {
+                          isFeatured = value ?? false;
+                        });
+                      },
               ),
             ],
           ),
