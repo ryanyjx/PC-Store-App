@@ -6,6 +6,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'services/cloudinary_service.dart';
+import 'staff_orders_screen.dart';
 
 // ======================================================
 // CATEGORY AND BRAND OPTIONS
@@ -78,7 +79,7 @@ const Map<String, List<String>> categoryBrands = {
 };
 
 final List<String> allProductBrands =
-    categoryBrands.values.expand((brands) => brands).toSet().toList()..sort();
+categoryBrands.values.expand((brands) => brands).toSet().toList()..sort();
 
 // ======================================================
 // STAFF HOME SCREEN
@@ -100,13 +101,14 @@ class _StaffHomeScreenState extends State<StaffHomeScreen> {
   String? selectedCategoryFilter;
 
   late final Stream<QuerySnapshot> productsStream =
-      FirebaseFirestore.instance.collection('products').snapshots();
+  FirebaseFirestore.instance.collection('products').snapshots();
 
   late final Stream<QuerySnapshot> usersStream =
-      FirebaseFirestore.instance.collection('users').snapshots();
+  FirebaseFirestore.instance.collection('users').snapshots();
 
   final List<String> pageTitles = [
     'Manage Products',
+    'Manage Orders',
     'Manage Users',
   ];
 
@@ -206,9 +208,9 @@ class _StaffHomeScreenState extends State<StaffHomeScreen> {
   }
 
   Future<void> toggleUserBlock(
-    String userId,
-    bool currentlyBlocked,
-  ) async {
+      String userId,
+      bool currentlyBlocked,
+      ) async {
     try {
       await FirebaseFirestore.instance.collection('users').doc(userId).update({
         'isBlocked': !currentlyBlocked,
@@ -235,9 +237,9 @@ class _StaffHomeScreenState extends State<StaffHomeScreen> {
   }
 
   Future<void> deleteUser(
-    String userId,
-    String userName,
-  ) async {
+      String userId,
+      String userName,
+      ) async {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
@@ -249,7 +251,7 @@ class _StaffHomeScreenState extends State<StaffHomeScreen> {
           ),
           content: Text(
             'Are you sure you want to delete $userName? '
-            'This account will no longer be able to access the PC Store.',
+                'This account will no longer be able to access the PC Store.',
             style: const TextStyle(color: Colors.white70),
           ),
           actions: [
@@ -295,9 +297,9 @@ class _StaffHomeScreenState extends State<StaffHomeScreen> {
   }
 
   void openEditProduct(
-    String productId,
-    Map<String, dynamic> product,
-  ) {
+      String productId,
+      Map<String, dynamic> product,
+      ) {
     showDialog(
       context: context,
       builder: (dialogContext) {
@@ -334,620 +336,628 @@ class _StaffHomeScreenState extends State<StaffHomeScreen> {
       ),
       floatingActionButton: selectedIndex == 0
           ? FloatingActionButton(
-              backgroundColor: const Color(0xFF3D7BFF),
-              onPressed: () {
-                showDialog(
-                  context: context,
-                  builder: (context) {
-                    return const AddProductDialog();
-                  },
-                );
-              },
-              child: const Icon(Icons.add, color: Colors.white),
-            )
+        backgroundColor: const Color(0xFF3D7BFF),
+        onPressed: () {
+          showDialog(
+            context: context,
+            builder: (context) {
+              return const AddProductDialog();
+            },
+          );
+        },
+        child: const Icon(Icons.add, color: Colors.white),
+      )
           : null,
       body: selectedIndex == 0
           ? StreamBuilder<QuerySnapshot>(
-              stream: productsStream,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(
-                    child: CircularProgressIndicator(
-                      color: Color(0xFF3D7BFF),
-                    ),
-                  );
-                }
+        stream: productsStream,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(
+              child: CircularProgressIndicator(
+                color: Color(0xFF3D7BFF),
+              ),
+            );
+          }
 
-                if (snapshot.hasError) {
-                  return const Center(
-                    child: Text(
-                      'Unable to load products.',
-                      style: TextStyle(color: Colors.white),
-                    ),
-                  );
-                }
+          if (snapshot.hasError) {
+            return const Center(
+              child: Text(
+                'Unable to load products.',
+                style: TextStyle(color: Colors.white),
+              ),
+            );
+          }
 
-                if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-                  return const Center(
-                    child: Text(
-                      'No products found.',
-                      style: TextStyle(color: Colors.white70),
-                    ),
-                  );
-                }
+          if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+            return const Center(
+              child: Text(
+                'No products found.',
+                style: TextStyle(color: Colors.white70),
+              ),
+            );
+          }
 
-                final products = snapshot.data!.docs;
+          final products = snapshot.data!.docs;
 
-                final filteredProducts = products.where((doc) {
-                  final product = doc.data() as Map<String, dynamic>;
+          final filteredProducts = products.where((doc) {
+            final product = doc.data() as Map<String, dynamic>;
 
-                  final name = (product['name'] ?? '').toString().toLowerCase();
-                  final brand = (product['brand'] ?? '').toString();
-                  final category = (product['category'] ?? '').toString();
+            final name = (product['name'] ?? '').toString().toLowerCase();
+            final brand = (product['brand'] ?? '').toString();
+            final category = (product['category'] ?? '').toString();
 
-                  final matchesName = name.contains(searchQuery.toLowerCase());
+            final matchesName = name.contains(searchQuery.toLowerCase());
 
-                  final matchesBrand = selectedBrandFilter == null ||
-                      brand == selectedBrandFilter;
+            final matchesBrand = selectedBrandFilter == null ||
+                brand == selectedBrandFilter;
 
-                  final matchesCategory = selectedCategoryFilter == null ||
-                      category == selectedCategoryFilter;
+            final matchesCategory = selectedCategoryFilter == null ||
+                category == selectedCategoryFilter;
 
-                  return matchesName && matchesBrand && matchesCategory;
-                }).toList();
+            return matchesName && matchesBrand && matchesCategory;
+          }).toList();
 
-                return Column(
+          return Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                child: Column(
                   children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                      child: Column(
-                        children: [
-                          // SEARCH BY PRODUCT NAME
-                          TextField(
-                            controller: searchController,
-                            onChanged: (value) {
-                              setState(() {
-                                searchQuery = value.trim();
-                              });
-                            },
+                    // SEARCH BY PRODUCT NAME
+                    TextField(
+                      controller: searchController,
+                      onChanged: (value) {
+                        setState(() {
+                          searchQuery = value.trim();
+                        });
+                      },
+                      style: const TextStyle(color: Colors.white),
+                      decoration: InputDecoration(
+                        hintText: 'Search by product name...',
+                        hintStyle: const TextStyle(color: Colors.white54),
+                        prefixIcon: const Icon(
+                          Icons.search,
+                          color: Colors.white54,
+                        ),
+                        suffixIcon: searchQuery.isEmpty
+                            ? null
+                            : IconButton(
+                          icon: const Icon(
+                            Icons.clear,
+                            color: Colors.white54,
+                          ),
+                          onPressed: () {
+                            searchController.clear();
+                            setState(() {
+                              searchQuery = '';
+                            });
+                          },
+                        ),
+                        filled: true,
+                        fillColor: const Color(0xFF1A2230),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide.none,
+                        ),
+                      ),
+                    ),
+
+                    const SizedBox(height: 12),
+
+                    // BRAND AND CATEGORY DROPDOWNS
+                    Row(
+                      children: [
+                        // BRAND FILTER
+                        Expanded(
+                          child: DropdownButtonFormField<String>(
+                            value: selectedBrandFilter ?? 'All Brands',
+                            dropdownColor: const Color(0xFF1A2230),
                             style: const TextStyle(color: Colors.white),
                             decoration: InputDecoration(
-                              hintText: 'Search by product name...',
-                              hintStyle: const TextStyle(color: Colors.white54),
-                              prefixIcon: const Icon(
-                                Icons.search,
-                                color: Colors.white54,
-                              ),
-                              suffixIcon: searchQuery.isEmpty
-                                  ? null
-                                  : IconButton(
-                                      icon: const Icon(
-                                        Icons.clear,
-                                        color: Colors.white54,
-                                      ),
-                                      onPressed: () {
-                                        searchController.clear();
-                                        setState(() {
-                                          searchQuery = '';
-                                        });
-                                      },
-                                    ),
+                              labelText: 'Brand',
+                              labelStyle:
+                              const TextStyle(color: Colors.white70),
                               filled: true,
                               fillColor: const Color(0xFF1A2230),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 14,
+                              ),
                               border: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(12),
                                 borderSide: BorderSide.none,
                               ),
                             ),
-                          ),
-
-                          const SizedBox(height: 12),
-
-                          // BRAND AND CATEGORY DROPDOWNS
-                          Row(
-                            children: [
-                              // BRAND FILTER
-                              Expanded(
-                                child: DropdownButtonFormField<String>(
-                                  value: selectedBrandFilter ?? 'All Brands',
-                                  dropdownColor: const Color(0xFF1A2230),
-                                  style: const TextStyle(color: Colors.white),
-                                  decoration: InputDecoration(
-                                    labelText: 'Brand',
-                                    labelStyle:
-                                        const TextStyle(color: Colors.white70),
-                                    filled: true,
-                                    fillColor: const Color(0xFF1A2230),
-                                    contentPadding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                      vertical: 14,
-                                    ),
-                                    border: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                      borderSide: BorderSide.none,
-                                    ),
-                                  ),
-                                  items: [
-                                    const DropdownMenuItem(
-                                      value: 'All Brands',
-                                      child: Text('All Brands'),
-                                    ),
-                                    ...allProductBrands.map((brand) {
-                                      return DropdownMenuItem(
-                                        value: brand,
-                                        child: Text(brand),
-                                      );
-                                    }),
-                                  ],
-                                  onChanged: (value) {
-                                    setState(() {
-                                      selectedBrandFilter =
-                                          value == 'All Brands' ? null : value;
-                                    });
-                                  },
-                                ),
+                            items: [
+                              const DropdownMenuItem(
+                                value: 'All Brands',
+                                child: Text('All Brands'),
                               ),
-
-                              const SizedBox(width: 10),
-
-                              // CATEGORY FILTER
-                              Expanded(
-                                child: DropdownButtonFormField<String>(
-                                  value: selectedCategoryFilter ??
-                                      'All Categories',
-                                  dropdownColor: const Color(0xFF1A2230),
-                                  style: const TextStyle(color: Colors.white),
-                                  decoration: InputDecoration(
-                                    labelText: 'Category',
-                                    labelStyle:
-                                        const TextStyle(color: Colors.white70),
-                                    filled: true,
-                                    fillColor: const Color(0xFF1A2230),
-                                    contentPadding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                      vertical: 14,
-                                    ),
-                                    border: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                      borderSide: BorderSide.none,
-                                    ),
-                                  ),
-                                  items: [
-                                    const DropdownMenuItem(
-                                      value: 'All Categories',
-                                      child: Text('All Categories'),
-                                    ),
-                                    ...productCategories.map((category) {
-                                      return DropdownMenuItem(
-                                        value: category,
-                                        child: Text(category),
-                                      );
-                                    }),
-                                  ],
-                                  onChanged: (value) {
-                                    setState(() {
-                                      selectedCategoryFilter =
-                                          value == 'All Categories'
-                                              ? null
-                                              : value;
-                                    });
-                                  },
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    Expanded(
-                      child: filteredProducts.isEmpty
-                          ? const Center(
-                              child: Text(
-                                'No matching products found.',
-                                style: TextStyle(color: Colors.white70),
-                              ),
-                            )
-                          : ListView.builder(
-                              padding: const EdgeInsets.all(16),
-                              itemCount: filteredProducts.length,
-                              itemBuilder: (context, index) {
-                                final document = filteredProducts[index];
-                                final product =
-                                    document.data() as Map<String, dynamic>;
-
-                                final productId = document.id;
-                                final productName =
-                                    product['name']?.toString() ??
-                                        'Unnamed Product';
-                                final brand = product['brand']?.toString() ??
-                                    'Unknown Brand';
-                                final category =
-                                    product['category']?.toString() ??
-                                        'No Category';
-
-                                final price = double.tryParse(
-                                      product['price']?.toString() ?? '',
-                                    ) ??
-                                    0;
-
-                                final stock = int.tryParse(
-                                      product['stock']?.toString() ?? '',
-                                    ) ??
-                                    0;
-
-                                final imageUrl =
-                                    product['imageUrl']?.toString() ?? '';
-
-                                return Card(
-                                  color: const Color(0xFF1A2230),
-                                  margin: const EdgeInsets.only(bottom: 12),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(12),
-                                    child: Row(
-                                      children: [
-                                        ClipRRect(
-                                          borderRadius:
-                                              BorderRadius.circular(8),
-                                          child: Container(
-                                            width: 85,
-                                            height: 85,
-                                            color: const Color(0xFF0D1117),
-                                            child: imageUrl.isNotEmpty
-                                                ? Image.network(
-                                                    imageUrl,
-                                                    fit: BoxFit.contain,
-                                                    errorBuilder: (
-                                                      context,
-                                                      error,
-                                                      stackTrace,
-                                                    ) {
-                                                      return const Icon(
-                                                        Icons
-                                                            .image_not_supported_outlined,
-                                                        color: Colors.white54,
-                                                        size: 35,
-                                                      );
-                                                    },
-                                                  )
-                                                : const Icon(
-                                                    Icons
-                                                        .image_not_supported_outlined,
-                                                    color: Colors.white54,
-                                                    size: 35,
-                                                  ),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 12),
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                brand,
-                                                style: const TextStyle(
-                                                  color: Colors.white70,
-                                                  fontSize: 12,
-                                                ),
-                                              ),
-                                              const SizedBox(height: 4),
-                                              Text(
-                                                productName,
-                                                style: const TextStyle(
-                                                  color: Colors.white,
-                                                  fontWeight: FontWeight.bold,
-                                                  fontSize: 14,
-                                                ),
-                                              ),
-                                              const SizedBox(height: 4),
-                                              Text(
-                                                category,
-                                                style: const TextStyle(
-                                                  color: Colors.white54,
-                                                  fontSize: 12,
-                                                ),
-                                              ),
-                                              const SizedBox(height: 4),
-                                              Text(
-                                                'RM ${price.toStringAsFixed(2)}',
-                                                style: const TextStyle(
-                                                  color: Color(0xFF3D7BFF),
-                                                  fontWeight: FontWeight.bold,
-                                                ),
-                                              ),
-                                              Text(
-                                                'Stock: $stock',
-                                                style: const TextStyle(
-                                                  color: Colors.white70,
-                                                  fontSize: 12,
-                                                ),
-                                              ),
-                                              if (product['isFeatured'] == true)
-                                                const Padding(
-                                                  padding:
-                                                      EdgeInsets.only(top: 4),
-                                                  child: Text(
-                                                    'Featured Product',
-                                                    style: TextStyle(
-                                                      color: Colors.amber,
-                                                      fontSize: 11,
-                                                      fontWeight:
-                                                          FontWeight.bold,
-                                                    ),
-                                                  ),
-                                                ),
-                                            ],
-                                          ),
-                                        ),
-                                        const SizedBox(width: 4),
-                                        Column(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            IconButton(
-                                              tooltip: 'Edit Product',
-                                              icon: const Icon(
-                                                Icons.edit_outlined,
-                                                color: Color(0xFF3D7BFF),
-                                              ),
-                                              onPressed: () {
-                                                openEditProduct(
-                                                  productId,
-                                                  product,
-                                                );
-                                              },
-                                            ),
-                                            IconButton(
-                                              tooltip: 'Delete Product',
-                                              icon: const Icon(
-                                                Icons.delete_outline,
-                                                color: Colors.redAccent,
-                                              ),
-                                              onPressed: () {
-                                                deleteProduct(
-                                                  productId,
-                                                  productName,
-                                                );
-                                              },
-                                            ),
-                                          ],
-                                        ),
-                                      ],
-                                    ),
-                                  ),
+                              ...allProductBrands.map((brand) {
+                                return DropdownMenuItem(
+                                  value: brand,
+                                  child: Text(brand),
                                 );
-                              },
-                            ),
-                    ),
-                  ],
-                );
-              },
-            )
-          : StreamBuilder<QuerySnapshot>(
-              stream: usersStream,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(
-                    child: CircularProgressIndicator(
-                      color: Color(0xFF3D7BFF),
-                    ),
-                  );
-                }
-
-                if (snapshot.hasError) {
-                  return const Center(
-                    child: Text(
-                      'Unable to load users.',
-                      style: TextStyle(color: Colors.white),
-                    ),
-                  );
-                }
-
-                if (!snapshot.hasData) {
-                  return const Center(
-                    child: Text(
-                      'No users found.',
-                      style: TextStyle(color: Colors.white70),
-                    ),
-                  );
-                }
-
-                final customerDocs = snapshot.data!.docs.where((doc) {
-                  final user = doc.data() as Map<String, dynamic>;
-                  return user['role'] == 'customer' &&
-                      user['isDeleted'] != true;
-                }).toList();
-
-                final filteredUsers = customerDocs.where((doc) {
-                  final user = doc.data() as Map<String, dynamic>;
-
-                  final name =
-                      (user['fullName'] ?? '').toString().toLowerCase();
-                  final email = (user['email'] ?? '').toString().toLowerCase();
-
-                  final query = searchQuery.toLowerCase();
-
-                  return name.contains(query) || email.contains(query);
-                }).toList();
-
-                return Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: TextField(
-                        controller: searchController,
-                        onChanged: (value) {
-                          setState(() {
-                            searchQuery = value.trim();
-                          });
-                        },
-                        style: const TextStyle(color: Colors.white),
-                        decoration: InputDecoration(
-                          hintText: 'Search users by name or email...',
-                          hintStyle: const TextStyle(color: Colors.white54),
-                          prefixIcon: const Icon(
-                            Icons.search,
-                            color: Colors.white54,
-                          ),
-                          filled: true,
-                          fillColor: const Color(0xFF1A2230),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide.none,
+                              }),
+                            ],
+                            onChanged: (value) {
+                              setState(() {
+                                selectedBrandFilter =
+                                value == 'All Brands' ? null : value;
+                              });
+                            },
                           ),
                         ),
-                      ),
-                    ),
-                    Expanded(
-                      child: filteredUsers.isEmpty
-                          ? const Center(
-                              child: Text(
-                                'No customers found.',
-                                style: TextStyle(color: Colors.white70),
+
+                        const SizedBox(width: 10),
+
+                        // CATEGORY FILTER
+                        Expanded(
+                          child: DropdownButtonFormField<String>(
+                            value: selectedCategoryFilter ??
+                                'All Categories',
+                            dropdownColor: const Color(0xFF1A2230),
+                            style: const TextStyle(color: Colors.white),
+                            decoration: InputDecoration(
+                              labelText: 'Category',
+                              labelStyle:
+                              const TextStyle(color: Colors.white70),
+                              filled: true,
+                              fillColor: const Color(0xFF1A2230),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 14,
                               ),
-                            )
-                          : ListView.builder(
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 16),
-                              itemCount: filteredUsers.length,
-                              itemBuilder: (context, index) {
-                                final document = filteredUsers[index];
-                                final user =
-                                    document.data() as Map<String, dynamic>;
-
-                                final userId = document.id;
-                                final name = user['fullName']?.toString() ??
-                                    'Unknown User';
-                                final email =
-                                    user['email']?.toString() ?? 'No email';
-                                final isBlocked = user['isBlocked'] == true;
-
-                                return Card(
-                                  color: const Color(0xFF1A2230),
-                                  margin: const EdgeInsets.only(bottom: 12),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(14),
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Row(
-                                          children: [
-                                            const CircleAvatar(
-                                              backgroundColor:
-                                                  Color(0xFF0D1117),
-                                              child: Icon(
-                                                Icons.person,
-                                                color: Color(0xFF3D7BFF),
-                                              ),
-                                            ),
-                                            const SizedBox(width: 12),
-                                            Expanded(
-                                              child: Column(
-                                                crossAxisAlignment:
-                                                    CrossAxisAlignment.start,
-                                                children: [
-                                                  Text(
-                                                    name,
-                                                    style: const TextStyle(
-                                                      color: Colors.white,
-                                                      fontWeight:
-                                                          FontWeight.bold,
-                                                      fontSize: 16,
-                                                    ),
-                                                  ),
-                                                  const SizedBox(height: 4),
-                                                  Text(
-                                                    email,
-                                                    style: const TextStyle(
-                                                      color: Colors.white70,
-                                                      fontSize: 12,
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                            Icon(
-                                              isBlocked
-                                                  ? Icons.block
-                                                  : Icons.check_circle,
-                                              color: isBlocked
-                                                  ? Colors.redAccent
-                                                  : Colors.green,
-                                            ),
-                                          ],
-                                        ),
-                                        const SizedBox(height: 12),
-                                        Text(
-                                          isBlocked ? 'Blocked' : 'Active',
-                                          style: TextStyle(
-                                            color: isBlocked
-                                                ? Colors.redAccent
-                                                : Colors.green,
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                        ),
-                                        const Divider(color: Colors.white24),
-                                        Row(
-                                          children: [
-                                            Expanded(
-                                              child: OutlinedButton.icon(
-                                                onPressed: () {
-                                                  toggleUserBlock(
-                                                    userId,
-                                                    isBlocked,
-                                                  );
-                                                },
-                                                icon: Icon(
-                                                  isBlocked
-                                                      ? Icons.lock_open
-                                                      : Icons.block,
-                                                ),
-                                                label: Text(
-                                                  isBlocked
-                                                      ? 'Unblock'
-                                                      : 'Block',
-                                                ),
-                                                style: OutlinedButton.styleFrom(
-                                                  foregroundColor: isBlocked
-                                                      ? Colors.green
-                                                      : Colors.orange,
-                                                ),
-                                              ),
-                                            ),
-                                            const SizedBox(width: 10),
-                                            Expanded(
-                                              child: OutlinedButton.icon(
-                                                onPressed: () {
-                                                  deleteUser(userId, name);
-                                                },
-                                                icon: const Icon(
-                                                    Icons.delete_outline),
-                                                label: const Text('Delete'),
-                                                style: OutlinedButton.styleFrom(
-                                                  foregroundColor:
-                                                      Colors.redAccent,
-                                                ),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                );
-                              },
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: BorderSide.none,
+                              ),
                             ),
+                            items: [
+                              const DropdownMenuItem(
+                                value: 'All Categories',
+                                child: Text('All Categories'),
+                              ),
+                              ...productCategories.map((category) {
+                                return DropdownMenuItem(
+                                  value: category,
+                                  child: Text(category),
+                                );
+                              }),
+                            ],
+                            onChanged: (value) {
+                              setState(() {
+                                selectedCategoryFilter =
+                                value == 'All Categories'
+                                    ? null
+                                    : value;
+                              });
+                            },
+                          ),
+                        ),
+                      ],
                     ),
                   ],
-                );
-              },
-            ),
+                ),
+              ),
+              Expanded(
+                child: filteredProducts.isEmpty
+                    ? const Center(
+                  child: Text(
+                    'No matching products found.',
+                    style: TextStyle(color: Colors.white70),
+                  ),
+                )
+                    : ListView.builder(
+                  padding: const EdgeInsets.all(16),
+                  itemCount: filteredProducts.length,
+                  itemBuilder: (context, index) {
+                    final document = filteredProducts[index];
+                    final product =
+                    document.data() as Map<String, dynamic>;
+
+                    final productId = document.id;
+                    final productName =
+                        product['name']?.toString() ??
+                            'Unnamed Product';
+                    final brand = product['brand']?.toString() ??
+                        'Unknown Brand';
+                    final category =
+                        product['category']?.toString() ??
+                            'No Category';
+
+                    final price = double.tryParse(
+                      product['price']?.toString() ?? '',
+                    ) ??
+                        0;
+
+                    final stock = int.tryParse(
+                      product['stock']?.toString() ?? '',
+                    ) ??
+                        0;
+
+                    final imageUrl =
+                        product['imageUrl']?.toString() ?? '';
+
+                    return Card(
+                      color: const Color(0xFF1A2230),
+                      margin: const EdgeInsets.only(bottom: 12),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Row(
+                          children: [
+                            ClipRRect(
+                              borderRadius:
+                              BorderRadius.circular(8),
+                              child: Container(
+                                width: 85,
+                                height: 85,
+                                color: const Color(0xFF0D1117),
+                                child: imageUrl.isNotEmpty
+                                    ? Image.network(
+                                  imageUrl,
+                                  fit: BoxFit.contain,
+                                  errorBuilder: (
+                                      context,
+                                      error,
+                                      stackTrace,
+                                      ) {
+                                    return const Icon(
+                                      Icons
+                                          .image_not_supported_outlined,
+                                      color: Colors.white54,
+                                      size: 35,
+                                    );
+                                  },
+                                )
+                                    : const Icon(
+                                  Icons
+                                      .image_not_supported_outlined,
+                                  color: Colors.white54,
+                                  size: 35,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment:
+                                CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    brand,
+                                    style: const TextStyle(
+                                      color: Colors.white70,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    productName,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    category,
+                                    style: const TextStyle(
+                                      color: Colors.white54,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    'RM ${price.toStringAsFixed(2)}',
+                                    style: const TextStyle(
+                                      color: Color(0xFF3D7BFF),
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  Text(
+                                    'Stock: $stock',
+                                    style: const TextStyle(
+                                      color: Colors.white70,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                  if (product['isFeatured'] == true)
+                                    const Padding(
+                                      padding:
+                                      EdgeInsets.only(top: 4),
+                                      child: Text(
+                                        'Featured Product',
+                                        style: TextStyle(
+                                          color: Colors.amber,
+                                          fontSize: 11,
+                                          fontWeight:
+                                          FontWeight.bold,
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  tooltip: 'Edit Product',
+                                  icon: const Icon(
+                                    Icons.edit_outlined,
+                                    color: Color(0xFF3D7BFF),
+                                  ),
+                                  onPressed: () {
+                                    openEditProduct(
+                                      productId,
+                                      product,
+                                    );
+                                  },
+                                ),
+                                IconButton(
+                                  tooltip: 'Delete Product',
+                                  icon: const Icon(
+                                    Icons.delete_outline,
+                                    color: Colors.redAccent,
+                                  ),
+                                  onPressed: () {
+                                    deleteProduct(
+                                      productId,
+                                      productName,
+                                    );
+                                  },
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          );
+        },
+      )
+          : selectedIndex == 1
+          ? const StaffOrdersScreen()
+          : StreamBuilder<QuerySnapshot>(
+        stream: usersStream,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(
+              child: CircularProgressIndicator(
+                color: Color(0xFF3D7BFF),
+              ),
+            );
+          }
+
+          if (snapshot.hasError) {
+            return const Center(
+              child: Text(
+                'Unable to load users.',
+                style: TextStyle(color: Colors.white),
+              ),
+            );
+          }
+
+          if (!snapshot.hasData) {
+            return const Center(
+              child: Text(
+                'No users found.',
+                style: TextStyle(color: Colors.white70),
+              ),
+            );
+          }
+
+          final customerDocs = snapshot.data!.docs.where((doc) {
+            final user = doc.data() as Map<String, dynamic>;
+            return user['role'] == 'customer' &&
+                user['isDeleted'] != true;
+          }).toList();
+
+          final filteredUsers = customerDocs.where((doc) {
+            final user = doc.data() as Map<String, dynamic>;
+
+            final name =
+            (user['fullName'] ?? '').toString().toLowerCase();
+            final email =
+            (user['email'] ?? '').toString().toLowerCase();
+
+            final query = searchQuery.toLowerCase();
+
+            return name.contains(query) || email.contains(query);
+          }).toList();
+
+          return Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: TextField(
+                  controller: searchController,
+                  onChanged: (value) {
+                    setState(() {
+                      searchQuery = value.trim();
+                    });
+                  },
+                  style: const TextStyle(color: Colors.white),
+                  decoration: InputDecoration(
+                    hintText: 'Search users by name or email...',
+                    hintStyle: const TextStyle(color: Colors.white54),
+                    prefixIcon: const Icon(
+                      Icons.search,
+                      color: Colors.white54,
+                    ),
+                    filled: true,
+                    fillColor: const Color(0xFF1A2230),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: filteredUsers.isEmpty
+                    ? const Center(
+                  child: Text(
+                    'No customers found.',
+                    style: TextStyle(color: Colors.white70),
+                  ),
+                )
+                    : ListView.builder(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 16),
+                  itemCount: filteredUsers.length,
+                  itemBuilder: (context, index) {
+                    final document = filteredUsers[index];
+                    final user = document.data()
+                    as Map<String, dynamic>;
+
+                    final userId = document.id;
+                    final name =
+                        user['fullName']?.toString() ??
+                            'Unknown User';
+                    final email =
+                        user['email']?.toString() ?? 'No email';
+                    final isBlocked = user['isBlocked'] == true;
+
+                    return Card(
+                      color: const Color(0xFF1A2230),
+                      margin: const EdgeInsets.only(bottom: 12),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          crossAxisAlignment:
+                          CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                const CircleAvatar(
+                                  backgroundColor:
+                                  Color(0xFF0D1117),
+                                  child: Icon(
+                                    Icons.person,
+                                    color: Color(0xFF3D7BFF),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                    CrossAxisAlignment
+                                        .start,
+                                    children: [
+                                      Text(
+                                        name,
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontWeight:
+                                          FontWeight.bold,
+                                          fontSize: 16,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        email,
+                                        style: const TextStyle(
+                                          color: Colors.white70,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Icon(
+                                  isBlocked
+                                      ? Icons.block
+                                      : Icons.check_circle,
+                                  color: isBlocked
+                                      ? Colors.redAccent
+                                      : Colors.green,
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              isBlocked ? 'Blocked' : 'Active',
+                              style: TextStyle(
+                                color: isBlocked
+                                    ? Colors.redAccent
+                                    : Colors.green,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const Divider(
+                                color: Colors.white24),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: OutlinedButton.icon(
+                                    onPressed: () {
+                                      toggleUserBlock(
+                                        userId,
+                                        isBlocked,
+                                      );
+                                    },
+                                    icon: Icon(
+                                      isBlocked
+                                          ? Icons.lock_open
+                                          : Icons.block,
+                                    ),
+                                    label: Text(
+                                      isBlocked
+                                          ? 'Unblock'
+                                          : 'Block',
+                                    ),
+                                    style: OutlinedButton
+                                        .styleFrom(
+                                      foregroundColor: isBlocked
+                                          ? Colors.green
+                                          : Colors.orange,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: OutlinedButton.icon(
+                                    onPressed: () {
+                                      deleteUser(userId, name);
+                                    },
+                                    icon: const Icon(
+                                        Icons.delete_outline),
+                                    label: const Text('Delete'),
+                                    style: OutlinedButton
+                                        .styleFrom(
+                                      foregroundColor:
+                                      Colors.redAccent,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          );
+        },
+      ),
       bottomNavigationBar: BottomNavigationBar(
         backgroundColor: const Color(0xFF1A2230),
         selectedItemColor: const Color(0xFF3D7BFF),
@@ -962,6 +972,10 @@ class _StaffHomeScreenState extends State<StaffHomeScreen> {
           BottomNavigationBarItem(
             icon: Icon(Icons.inventory_2_outlined),
             label: 'Products',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.receipt_long_outlined),
+            label: 'Orders',
           ),
           BottomNavigationBarItem(
             icon: Icon(Icons.people_outline),
@@ -1122,27 +1136,27 @@ class _AddProductDialogState extends State<AddProductDialog> {
                 ),
                 child: selectedImage == null
                     ? const Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.add_photo_alternate_outlined,
-                            color: Color(0xFF3D7BFF),
-                            size: 40,
-                          ),
-                          SizedBox(height: 8),
-                          Text(
-                            'Tap to select product image',
-                            style: TextStyle(color: Colors.white70),
-                          ),
-                        ],
-                      )
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.add_photo_alternate_outlined,
+                      color: Color(0xFF3D7BFF),
+                      size: 40,
+                    ),
+                    SizedBox(height: 8),
+                    Text(
+                      'Tap to select product image',
+                      style: TextStyle(color: Colors.white70),
+                    ),
+                  ],
+                )
                     : ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
-                        child: Image.file(
-                          selectedImage!,
-                          fit: BoxFit.contain,
-                        ),
-                      ),
+                  borderRadius: BorderRadius.circular(12),
+                  child: Image.file(
+                    selectedImage!,
+                    fit: BoxFit.contain,
+                  ),
+                ),
               ),
             ),
             const SizedBox(height: 16),
@@ -1173,11 +1187,11 @@ class _AddProductDialogState extends State<AddProductDialog> {
               onChanged: isUploading
                   ? null
                   : (value) {
-                      setState(() {
-                        selectedCategory = value;
-                        selectedBrand = null;
-                      });
-                    },
+                setState(() {
+                  selectedCategory = value;
+                  selectedBrand = null;
+                });
+              },
             ),
             const SizedBox(height: 12),
 
@@ -1203,18 +1217,18 @@ class _AddProductDialogState extends State<AddProductDialog> {
               items: selectedCategory == null
                   ? []
                   : categoryBrands[selectedCategory]!.map((brand) {
-                      return DropdownMenuItem(
-                        value: brand,
-                        child: Text(brand),
-                      );
-                    }).toList(),
+                return DropdownMenuItem(
+                  value: brand,
+                  child: Text(brand),
+                );
+              }).toList(),
               onChanged: isUploading || selectedCategory == null
                   ? null
                   : (value) {
-                      setState(() {
-                        selectedBrand = value;
-                      });
-                    },
+                setState(() {
+                  selectedBrand = value;
+                });
+              },
             ),
             const SizedBox(height: 12),
 
@@ -1250,10 +1264,10 @@ class _AddProductDialogState extends State<AddProductDialog> {
               onChanged: isUploading
                   ? null
                   : (value) {
-                      setState(() {
-                        isFeatured = value ?? false;
-                      });
-                    },
+                setState(() {
+                  isFeatured = value ?? false;
+                });
+              },
             ),
           ],
         ),
@@ -1271,13 +1285,13 @@ class _AddProductDialogState extends State<AddProductDialog> {
           ),
           child: isUploading
               ? const SizedBox(
-                  height: 20,
-                  width: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Colors.white,
-                  ),
-                )
+            height: 20,
+            width: 20,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: Colors.white,
+            ),
+          )
               : const Text('Add Product'),
         ),
       ],
@@ -1285,11 +1299,11 @@ class _AddProductDialogState extends State<AddProductDialog> {
   }
 
   Widget buildField(
-    TextEditingController controller,
-    String label, {
-    bool isNumber = false,
-    int maxLines = 1,
-  }) {
+      TextEditingController controller,
+      String label, {
+        bool isNumber = false,
+        int maxLines = 1,
+      }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: TextField(
@@ -1517,26 +1531,26 @@ class _EditProductDialogState extends State<EditProductDialog> {
                     borderRadius: BorderRadius.circular(12),
                     child: selectedImage != null
                         ? Image.file(
-                            selectedImage!,
-                            fit: BoxFit.contain,
-                          )
+                      selectedImage!,
+                      fit: BoxFit.contain,
+                    )
                         : imageUrl != null && imageUrl.isNotEmpty
-                            ? Image.network(
-                                imageUrl,
-                                fit: BoxFit.contain,
-                                errorBuilder: (context, error, stackTrace) {
-                                  return const Icon(
-                                    Icons.image_not_supported_outlined,
-                                    color: Colors.white54,
-                                    size: 40,
-                                  );
-                                },
-                              )
-                            : const Icon(
-                                Icons.add_photo_alternate_outlined,
-                                color: Color(0xFF3D7BFF),
-                                size: 40,
-                              ),
+                        ? Image.network(
+                      imageUrl,
+                      fit: BoxFit.contain,
+                      errorBuilder: (context, error, stackTrace) {
+                        return const Icon(
+                          Icons.image_not_supported_outlined,
+                          color: Colors.white54,
+                          size: 40,
+                        );
+                      },
+                    )
+                        : const Icon(
+                      Icons.add_photo_alternate_outlined,
+                      color: Color(0xFF3D7BFF),
+                      size: 40,
+                    ),
                   ),
                 ),
               ),
@@ -1572,11 +1586,11 @@ class _EditProductDialogState extends State<EditProductDialog> {
                 onChanged: isSaving
                     ? null
                     : (value) {
-                        setState(() {
-                          selectedCategory = value;
-                          selectedBrand = null;
-                        });
-                      },
+                  setState(() {
+                    selectedCategory = value;
+                    selectedBrand = null;
+                  });
+                },
               ),
               const SizedBox(height: 12),
 
@@ -1602,21 +1616,21 @@ class _EditProductDialogState extends State<EditProductDialog> {
                   style: TextStyle(color: Colors.white54),
                 ),
                 items: selectedCategory == null ||
-                        categoryBrands[selectedCategory] == null
+                    categoryBrands[selectedCategory] == null
                     ? []
                     : categoryBrands[selectedCategory]!.map((brand) {
-                        return DropdownMenuItem(
-                          value: brand,
-                          child: Text(brand),
-                        );
-                      }).toList(),
+                  return DropdownMenuItem(
+                    value: brand,
+                    child: Text(brand),
+                  );
+                }).toList(),
                 onChanged: isSaving || selectedCategory == null
                     ? null
                     : (value) {
-                        setState(() {
-                          selectedBrand = value;
-                        });
-                      },
+                  setState(() {
+                    selectedBrand = value;
+                  });
+                },
               ),
               const SizedBox(height: 12),
 
@@ -1652,10 +1666,10 @@ class _EditProductDialogState extends State<EditProductDialog> {
                 onChanged: isSaving
                     ? null
                     : (value) {
-                        setState(() {
-                          isFeatured = value ?? false;
-                        });
-                      },
+                  setState(() {
+                    isFeatured = value ?? false;
+                  });
+                },
               ),
             ],
           ),
@@ -1674,13 +1688,13 @@ class _EditProductDialogState extends State<EditProductDialog> {
           ),
           child: isSaving
               ? const SizedBox(
-                  height: 20,
-                  width: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Colors.white,
-                  ),
-                )
+            height: 20,
+            width: 20,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: Colors.white,
+            ),
+          )
               : const Text('Save Changes'),
         ),
       ],
@@ -1688,11 +1702,11 @@ class _EditProductDialogState extends State<EditProductDialog> {
   }
 
   Widget buildField(
-    TextEditingController controller,
-    String label, {
-    bool isNumber = false,
-    int maxLines = 1,
-  }) {
+      TextEditingController controller,
+      String label, {
+        bool isNumber = false,
+        int maxLines = 1,
+      }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: TextField(
