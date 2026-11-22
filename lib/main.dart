@@ -160,7 +160,7 @@ class DeletedAccountScreen extends StatelessWidget {
               const SizedBox(height: 12),
               const Text(
                 'This account is no longer available. '
-                'Please contact the store administrator.',
+                    'Please contact the store administrator.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: Colors.white70),
               ),
@@ -213,7 +213,7 @@ class BlockedAccountScreen extends StatelessWidget {
               const SizedBox(height: 12),
               const Text(
                 'Your account has been blocked by the store administrator. '
-                'Please contact the administrator for assistance.',
+                    'Please contact the administrator for assistance.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: Colors.white70,
@@ -271,7 +271,13 @@ class _HomeScreenState extends State<HomeScreen> {
       });
 
       if (existingIndex != -1) {
-        cartItems[existingIndex]['quantity'] += quantity;
+        final stock = (product['stock'] as num?)?.toInt() ?? 0;
+        final mergedQuantity =
+            (cartItems[existingIndex]['quantity'] as int) + quantity;
+
+        // The quantity in the cart can never go above the available stock.
+        cartItems[existingIndex]['quantity'] =
+        (stock > 0 && mergedQuantity > stock) ? stock : mergedQuantity;
       } else {
         cartItems.add({
           'product': product,
@@ -288,6 +294,74 @@ class _HomeScreenState extends State<HomeScreen> {
 
     if (user == null) return;
 
+    // A delivery address is needed before an order can be placed.
+    final userDocument =
+    await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
+
+    final userData = userDocument.data() ?? <String, dynamic>{};
+    final deliveryAddress = (userData['address'] ?? '').toString().trim();
+    final deliveryPostalCode = (userData['postalCode'] ?? '').toString().trim();
+    final deliveryState = (userData['state'] ?? '').toString().trim();
+
+    if (!mounted) return;
+
+    if (deliveryAddress.isEmpty ||
+        deliveryPostalCode.isEmpty ||
+        deliveryState.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Please add your delivery address in Profile > My Address '
+                'before checking out.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    // Re-check the current stock of every item before the order is confirmed.
+    for (final item in cartItems) {
+      final product = item['product'] as Map<String, dynamic>;
+      final productId = (product['productId'] ?? '').toString();
+
+      if (productId.isEmpty) continue;
+
+      final productDocument = await FirebaseFirestore.instance
+          .collection('products')
+          .doc(productId)
+          .get();
+
+      if (!mounted) return;
+
+      final currentStock =
+          (productDocument.data()?['stock'] as num?)?.toInt() ?? 0;
+      final wantedQuantity = (item['quantity'] as num).toInt();
+
+      if (!productDocument.exists || currentStock <= 0) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '${product['name']} is no longer available. '
+                  'Please remove it from your cart.',
+            ),
+          ),
+        );
+        return;
+      }
+
+      if (wantedQuantity > currentStock) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Only $currentStock of ${product['name']} left. '
+                  'Please reduce the quantity in your cart.',
+            ),
+          ),
+        );
+        return;
+      }
+    }
+
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
@@ -296,7 +370,7 @@ class _HomeScreenState extends State<HomeScreen> {
           content: Text(
             'Your total is RM ${cartItems.fold<double>(
               0,
-              (total, item) {
+                  (total, item) {
                 final product = item['product'] as Map<String, dynamic>;
                 final quantity = item['quantity'] as int;
 
@@ -327,7 +401,7 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       final total = cartItems.fold<double>(
         0,
-        (sum, item) {
+            (sum, item) {
           final product = item['product'] as Map<String, dynamic>;
           final quantity = item['quantity'] as int;
 
@@ -341,6 +415,7 @@ class _HomeScreenState extends State<HomeScreen> {
         final product = item['product'] as Map<String, dynamic>;
 
         return {
+          'productId': product['productId'] ?? '',
           'name': product['name'],
           'brand': product['brand'],
           'price': product['price'],
@@ -351,7 +426,7 @@ class _HomeScreenState extends State<HomeScreen> {
       }).toList();
 
       final userRef =
-          FirebaseFirestore.instance.collection('users').doc(user.uid);
+      FirebaseFirestore.instance.collection('users').doc(user.uid);
 
       final orderRef = userRef.collection('orders').doc();
 
@@ -376,6 +451,11 @@ class _HomeScreenState extends State<HomeScreen> {
           'pointsEarned': pointsEarned,
           'createdAt': FieldValue.serverTimestamp(),
           'status': 'Confirmed',
+          'shippingAddress': {
+            'address': deliveryAddress,
+            'postalCode': deliveryPostalCode,
+            'state': deliveryState,
+          },
         });
       });
 
@@ -571,52 +651,52 @@ class _HomeScreenState extends State<HomeScreen> {
 
         return Scaffold(
           appBar: selectedIndex == 1 ||
-                  selectedIndex == 2 ||
-                  selectedIndex == 3 ||
-                  selectedIndex == 4
+              selectedIndex == 2 ||
+              selectedIndex == 3 ||
+              selectedIndex == 4
               ? null
               : AppBar(
-                  backgroundColor: const Color(0xFF0D1117),
-                  title: const Row(
-                    children: [
-                      Icon(
-                        Icons.computer,
-                        color: Color(0xFF3D7BFF),
-                        size: 28,
-                      ),
-                      SizedBox(width: 10),
-                      Text(
-                        'PC STORE',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 1.5,
-                        ),
-                      ),
-                    ],
-                  ),
-                  actions: [
-                    IconButton(
-                      onPressed: () {},
-                      icon: const Icon(Icons.notifications_outlined),
-                    ),
-                    const SizedBox(width: 8),
-                  ],
+            backgroundColor: const Color(0xFF0D1117),
+            title: const Row(
+              children: [
+                Icon(
+                  Icons.computer,
+                  color: Color(0xFF3D7BFF),
+                  size: 28,
                 ),
+                SizedBox(width: 10),
+                Text(
+                  'PC STORE',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 1.5,
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              IconButton(
+                onPressed: () {},
+                icon: const Icon(Icons.notifications_outlined),
+              ),
+              const SizedBox(width: 8),
+            ],
+          ),
           body: selectedIndex == 1
               ? ProductsScreen(
-                  products: products,
-                  onAddToCart: addToCart,
-                )
+            products: products,
+            onAddToCart: addToCart,
+          )
               : selectedIndex == 2
-                  ? CartScreen(
-                      cartItems: cartItems,
-                      onCheckout: checkout,
-                    )
-                  : selectedIndex == 3
-                      ? const OrderHistoryScreen()
-                      : selectedIndex == 4
-                          ? const ProfileScreen()
-                          : buildHomePage(featuredProducts),
+              ? CartScreen(
+            cartItems: cartItems,
+            onCheckout: checkout,
+          )
+              : selectedIndex == 3
+              ? const OrderHistoryScreen()
+              : selectedIndex == 4
+              ? const ProfileScreen()
+              : buildHomePage(featuredProducts),
           bottomNavigationBar: NavigationBar(
             backgroundColor: const Color(0xFF151C27),
             indicatorColor: const Color(0xFF263F70),
