@@ -6,6 +6,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'services/cloudinary_service.dart';
+import 'staff_suppliers_screen.dart';
 import 'staff_orders_screen.dart';
 
 // ======================================================
@@ -328,6 +329,18 @@ class _StaffHomeScreenState extends State<StaffHomeScreen> {
           style: TextStyle(color: Colors.white),
         ),
         actions: [
+          IconButton(
+            tooltip: 'Suppliers',
+            icon: const Icon(Icons.local_shipping_outlined, color: Colors.white),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const StaffSuppliersScreen(),
+                ),
+              );
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.logout, color: Colors.white),
             onPressed: logout,
