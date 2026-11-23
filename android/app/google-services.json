@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "641420727496",
+    "project_id": "pc-store-c1b6a",
+    "storage_bucket": "pc-store-c1b6a.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:641420727496:android:4efc57ebdf895089be81fd",
+        "android_client_info": {
+          "package_name": "com.example.pc_store"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBHU7BMRQ7GRAOrsKbgEGuASrTbRpVkvmo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

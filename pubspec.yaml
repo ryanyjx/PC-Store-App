@@ -1,0 +1,45 @@
+
+name: pc_store
+description: "PC Components Shopping App"
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.2.6 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  cupertino_icons: ^1.0.2
+  firebase_core: ^2.27.0
+  firebase_auth: ^4.17.8
+  cloud_firestore: ^4.15.8
+  image_picker: ^1.0.8
+  path_provider: ^2.1.2
+  http: ^1.2.0
+  webview_flutter: ^4.10.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+  flutter_lints: ^2.0.0
+  flutter_launcher_icons: ^0.13.1
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/icon/
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/icon/PC_Store_Icon.png"
+  min_sdk_android: 21
+
+dependency_overrides:
+  flutter_plugin_android_lifecycle: ^2.0.30
+  image_picker_android: ^0.8.13
