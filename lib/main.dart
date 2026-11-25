@@ -13,6 +13,8 @@ import 'auth_screen.dart';
 import 'profile_screen.dart';
 import 'order_history_screen.dart';
 import 'staff_home_screen.dart';
+import 'address_screen.dart';
+import 'services/paypal_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -308,14 +310,35 @@ class _HomeScreenState extends State<HomeScreen> {
     if (deliveryAddress.isEmpty ||
         deliveryPostalCode.isEmpty ||
         deliveryState.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Please add your delivery address in Profile > My Address '
-                'before checking out.',
-          ),
-        ),
+      final goToAddress = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) {
+          return AlertDialog(
+            title: const Text('Delivery address required'),
+            content: const Text(
+              'Please add your delivery address before checking out, '
+              'so we know where to send your order.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Cancel'),
+              ),
+              ElevatedButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Add Address'),
+              ),
+            ],
+          );
+        },
       );
+
+      if (goToAddress == true && mounted) {
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const AddressScreen()),
+        );
+      }
       return;
     }
 
@@ -376,7 +399,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
                 return total + (product['price'] as num) * quantity;
               },
-            ).toStringAsFixed(2)}.\n\nDo you want to confirm this purchase?',
+            ).toStringAsFixed(2)}.\n\nYou will pay with PayPal. Continue?',
           ),
           actions: [
             TextButton(
@@ -385,7 +408,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             ElevatedButton(
               onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('Confirm'),
+              child: const Text('Pay with PayPal'),
             ),
           ],
         );
@@ -397,6 +420,8 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() {
       isCheckingOut = true;
     });
+
+    PayPalResult? payment;
 
     try {
       final total = cartItems.fold<double>(
@@ -425,6 +450,26 @@ class _HomeScreenState extends State<HomeScreen> {
         };
       }).toList();
 
+      // Pay first. The order is only saved if PayPal confirms the payment.
+      final paymentResult = await PayPalService.pay(
+        context: context,
+        amount: total,
+      );
+      payment = paymentResult;
+
+      if (!mounted) return;
+
+      if (!paymentResult.success) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              paymentResult.message ?? 'Payment was not completed.',
+            ),
+          ),
+        );
+        return;
+      }
+
       final userRef =
       FirebaseFirestore.instance.collection('users').doc(user.uid);
 
@@ -451,6 +496,10 @@ class _HomeScreenState extends State<HomeScreen> {
           'pointsEarned': pointsEarned,
           'createdAt': FieldValue.serverTimestamp(),
           'status': 'Confirmed',
+          'paymentMethod': 'PayPal (Sandbox)',
+          'paymentStatus': 'Paid',
+          'paypalOrderId': paymentResult.orderId,
+          'paypalCaptureId': paymentResult.captureId,
           'shippingAddress': {
             'address': deliveryAddress,
             'postalCode': deliveryPostalCode,
@@ -469,7 +518,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Purchase confirmed! You earned $pointsEarned points.',
+            'Payment successful! Order confirmed and you earned $pointsEarned points.',
           ),
         ),
       );
@@ -478,7 +527,12 @@ class _HomeScreenState extends State<HomeScreen> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Checkout failed: $e'),
+          content: Text(
+            payment?.success == true
+                ? 'Your PayPal payment went through (ID: ${payment?.orderId}) '
+                    'but the order could not be saved: $e'
+                : 'Checkout failed: $e',
+          ),
         ),
       );
     } finally {
