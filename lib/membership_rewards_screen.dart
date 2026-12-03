@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import 'my_vouchers_screen.dart';
+
 class MembershipRewardsScreen extends StatelessWidget {
   const MembershipRewardsScreen({super.key});
 
@@ -270,6 +272,30 @@ class MembershipRewardsScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 28),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const MyVouchersScreen(),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.confirmation_number),
+                  label: const Text('View My Vouchers'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF3D7BFF),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
               const Text(
                 'Redeem Your Points',
                 style: TextStyle(
