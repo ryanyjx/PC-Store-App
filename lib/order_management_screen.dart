@@ -54,10 +54,18 @@ String formatOrderDate(dynamic value) {
 }
 
 Color orderStatusColor(String status) {
-  if (status == 'Confirmed') return _blue;
-  if (status == 'Cancelled') return Colors.redAccent;
-
-  return Colors.white54;
+  switch (status.toLowerCase()) {
+    case 'confirmed':
+      return _blue;
+    case 'shipped':
+      return Colors.orangeAccent;
+    case 'completed':
+      return Colors.green;
+    case 'cancelled':
+      return Colors.redAccent;
+    default:
+      return Colors.white54;
+  }
 }
 
 class OrderStatusChip extends StatelessWidget {

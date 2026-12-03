@@ -15,7 +15,9 @@ import 'order_history_screen.dart';
 import 'staff_home_screen.dart';
 import 'address_screen.dart';
 import 'services/paypal_service.dart';
-
+var globalCartItems = [
+  {'a': null as dynamic}
+]..clear();
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
@@ -246,7 +248,7 @@ class _HomeScreenState extends State<HomeScreen> {
   int selectedIndex = 0;
   bool isCheckingOut = false;
 
-  List<Map<String, dynamic>> cartItems = [];
+  var cartItems = globalCartItems;
 
   int get cartItemCount {
     int count = 0;

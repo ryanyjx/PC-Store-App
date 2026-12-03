@@ -9,11 +9,11 @@ class StaffOrdersScreen extends StatefulWidget {
   @override
   State<StaffOrdersScreen> createState() => _StaffOrdersScreenState();
 }
-
 class _StaffOrdersScreenState extends State<StaffOrdersScreen> {
   final TextEditingController searchController = TextEditingController();
   String searchQuery = '';
   String selectedStatusFilter = 'All';
+  int _refreshTick = 0;
 
   final List<String> statusOptions = [
     'All',
@@ -82,29 +82,34 @@ class _StaffOrdersScreenState extends State<StaffOrdersScreen> {
             currentStatus != 'Cancelled' &&
             pointsEarned > 0;
 
-        var userSnap;
+        DocumentSnapshot? userSnap;
         if (shouldDeductPoints) {
-        userSnap = await transaction.get(userRef);
+          userSnap = await transaction.get(userRef);
         }
 
         // 2. ALL WRITES AFTER READS
         transaction.update(orderRef, {
-        'status': newStatus,
-        'updatedAt': FieldValue.serverTimestamp(),
+          'status': newStatus,
+          'updatedAt': FieldValue.serverTimestamp(),
         });
 
         // Deduct earned loyalty points if staff cancels an active order
-        if (shouldDeductPoints && userSnap != null && userSnap.exists) {
-        final currentPoints =
-        (userSnap.data()?['points'] as num?)?.toInt() ?? 0;
-        final updatedPoints = (currentPoints - pointsEarned) < 0
-        ? 0
-            : (currentPoints - pointsEarned);
-        transaction.update(userRef, {'points': updatedPoints});
+        if (shouldDeductPoints && userSnap?.exists == true) {
+          final userData = userSnap?.data() as Map<String, dynamic>?;
+          final currentPoints = (userData?['points'] as num?)?.toInt() ?? 0;
+          final rawPoints = currentPoints - pointsEarned;
+          final updatedPoints = rawPoints.clamp(0, 999999999);
+          transaction.update(userRef, {'points': updatedPoints});
         }
       });
 
       if (!mounted) return;
+
+      // Immediately re-fetch orders so the badge updates right away
+      setState(() {
+        _refreshTick++;
+      });
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Order status updated to $newStatus')),
       );
@@ -335,7 +340,8 @@ class _StaffOrdersScreenState extends State<StaffOrdersScreen> {
     return StreamBuilder<QuerySnapshot>(
       stream: FirebaseFirestore.instance.collection('users').snapshots(),
       builder: (context, usersSnapshot) {
-        if (usersSnapshot.connectionState == ConnectionState.waiting) {
+        if (usersSnapshot.connectionState == ConnectionState.waiting &&
+            !usersSnapshot.hasData) {
           return const Center(
             child: CircularProgressIndicator(color: Color(0xFF3D7BFF)),
           );
@@ -354,9 +360,11 @@ class _StaffOrdersScreenState extends State<StaffOrdersScreen> {
         final userDocs = usersSnapshot.data?.docs ?? [];
 
         return FutureBuilder<List<OrderEntry>>(
+          key: ValueKey('orders_$_refreshTick'),
           future: _fetchAllOrders(userDocs),
           builder: (context, ordersSnapshot) {
-            if (ordersSnapshot.connectionState == ConnectionState.waiting) {
+            if (ordersSnapshot.connectionState == ConnectionState.waiting &&
+                !ordersSnapshot.hasData) {
               return const Center(
                 child: CircularProgressIndicator(color: Color(0xFF3D7BFF)),
               );
@@ -479,7 +487,9 @@ class _StaffOrdersScreenState extends State<StaffOrdersScreen> {
                   )
                       : RefreshIndicator(
                     onRefresh: () async {
-                      setState(() {});
+                      setState(() {
+                        _refreshTick++;
+                      });
                     },
                     child: ListView.builder(
                       padding: const EdgeInsets.all(16),

@@ -594,6 +594,30 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
 
   bool get _isEditing => widget.supplier != null;
 
+  // Option C: Quick-fill Malaysian supplier hub presets
+  final _addressPresets = const [
+    {
+      'label': 'KL - Lowyat Plaza',
+      'address': 'Lot 3-12, Plaza Low Yat, Jalan Bukit Bintang, 55100 Kuala Lumpur, Wilayah Persekutuan',
+    },
+    {
+      'label': 'Selangor - PJ Tech Park',
+      'address': 'No. 18, Jalan Tandang, Seksyen 51, 46050 Petaling Jaya, Selangor',
+    },
+    {
+      'label': 'Selangor - Subang Hi-Tech',
+      'address': 'Lot 22, Subang Hi-Tech Industrial Park, 47500 Subang Jaya, Selangor',
+    },
+    {
+      'label': 'Penang - Bayan Lepas',
+      'address': 'Plot 45, Bayan Lepas Free Industrial Zone, 11900 Bayan Lepas, Pulau Pinang',
+    },
+    {
+      'label': 'Johor - Tebrau Industrial',
+      'address': 'No. 8, Jalan Firma 2, Kawasan Perindustrian Tebrau IV, 81100 Johor Bahru, Johor',
+    },
+  ];
+
   @override
   void initState() {
     super.initState();
@@ -636,6 +660,53 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
     return result.docs.any((doc) => doc.id != widget.supplier?.id);
   }
 
+  String? _required(String? value, String label) {
+    if (value == null || value.trim().isEmpty) {
+      return '$label is required';
+    }
+    return null;
+  }
+
+  /// Validates 12-digit SSM Company Registration Number (any 12 digits accepted).
+  String? _validateRegistrationNo(String? value) {
+    final cleaned = (value ?? '').replaceAll(RegExp(r'[\s\-]'), '').trim();
+    if (cleaned.isEmpty) {
+      return 'Company registration no. is required';
+    }
+    if (!RegExp(r'^\d{12}$').hasMatch(cleaned)) {
+      return 'Must be 12 digits (e.g. 202301012345 or 012345678901)';
+    }
+    return null;
+  }
+
+  /// Validates Malaysian phone numbers (digits only, 9 to 11 digits starting with 0).
+  String? _validateMalaysiaPhone(String? value) {
+    final digits = (value ?? '').replaceAll(RegExp(r'[\s\-]'), '').trim();
+    if (digits.isEmpty) {
+      return 'Phone number is required';
+    }
+    if (!RegExp(r'^0\d{8,10}$').hasMatch(digits)) {
+      return 'Must be 9-11 digits starting with 0 (e.g. 0123456789)';
+    }
+    return null;
+  }
+
+  /// Validates email address containing '@' and ending with '.com' (or '.com.my').
+  String? _validateEmail(String? value) {
+    final text = (value ?? '').trim();
+    if (text.isEmpty) {
+      return 'Email is required';
+    }
+    final emailRegex = RegExp(
+      r'^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.com(\.my)?$',
+      caseSensitive: false,
+    );
+    if (!emailRegex.hasMatch(text)) {
+      return 'Enter a valid email ending with .com (e.g. sales@supplier.com)';
+    }
+    return null;
+  }
+
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -644,40 +715,38 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
     });
 
     final name = _name.text.trim();
-    final registrationNo = _registrationNo.text.trim().toUpperCase();
+    final registrationNo =
+    _registrationNo.text.replaceAll(RegExp(r'[\s\-]'), '').trim();
+    final cleanPhone =
+    _phone.text.replaceAll(RegExp(r'[\s\-]'), '').trim();
 
     try {
-      // Stop duplicate suppliers.
+      // Stop duplicate suppliers by name or SSM registration number.
       if (await _alreadyUsed('nameLower', name.toLowerCase())) {
         if (!mounted) return;
-
         setState(() {
           _saving = false;
         });
-
         _showMessage('A supplier with this name already exists.');
         return;
       }
 
-      if (registrationNo.isNotEmpty &&
-          await _alreadyUsed('registrationNo', registrationNo)) {
+      if (await _alreadyUsed('registrationNo', registrationNo)) {
         if (!mounted) return;
-
         setState(() {
           _saving = false;
         });
-
         _showMessage('A supplier with this registration number already exists.');
         return;
       }
 
-      final data = <String, dynamic>{
+      final data = {
         'name': name,
         'nameLower': name.toLowerCase(),
         'registrationNo': registrationNo,
         'contactPerson': _contactPerson.text.trim(),
-        'phone': _phone.text.trim(),
-        'email': _email.text.trim(),
+        'phone': cleanPhone,
+        'email': _email.text.trim().toLowerCase(),
         'address': _address.text.trim(),
         'productsSupplied': _products.text.trim(),
         'notes': _notes.text.trim(),
@@ -709,13 +778,6 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
     }
   }
 
-  String? _required(String? value, String label) {
-    if (value == null || value.trim().isEmpty) {
-      return '$label is required';
-    }
-    return null;
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -744,11 +806,19 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
               TextFormField(
                 controller: _registrationNo,
                 style: const TextStyle(color: Colors.white),
-                textCapitalization: TextCapitalization.characters,
+                keyboardType: TextInputType.number,
+                maxLength: 12,
                 decoration: _inputDecoration(
-                  'Company registration no.',
+                  'Company registration no. (12 digits) *',
                   Icons.badge_outlined,
+                ).copyWith(
+                  hintText: 'e.g. 202301012345',
+                  hintStyle: const TextStyle(color: Colors.white38),
+                  helperText: 'Format: 12-digit SSM No. (e.g. 202301012345)',
+                  helperStyle: const TextStyle(color: Colors.white54),
+                  counterStyle: const TextStyle(color: Colors.white54),
                 ),
+                validator: _validateRegistrationNo,
               ),
               const SizedBox(height: 14),
               TextFormField(
@@ -766,45 +836,70 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
                 controller: _phone,
                 style: const TextStyle(color: Colors.white),
                 keyboardType: TextInputType.phone,
-                decoration: _inputDecoration('Phone *', Icons.phone_outlined),
-                validator: (value) {
-                  final required = _required(value, 'Phone');
-                  if (required != null) return required;
-
-                  final valid = RegExp(r'^[0-9+\-\s()]{7,20}$');
-                  if (!valid.hasMatch(value!.trim())) {
-                    return 'Enter a valid phone number';
-                  }
-                  return null;
-                },
+                maxLength: 11,
+                decoration: _inputDecoration(
+                  'Phone (Malaysia) *',
+                  Icons.phone_outlined,
+                ).copyWith(
+                  hintText: 'e.g. 0123456789',
+                  hintStyle: const TextStyle(color: Colors.white38),
+                  helperText: 'Format: 9-11 digits starting with 0 (e.g. 0123456789)',
+                  helperStyle: const TextStyle(color: Colors.white54),
+                  counterStyle: const TextStyle(color: Colors.white54),
+                ),
+                validator: _validateMalaysiaPhone,
               ),
               const SizedBox(height: 14),
               TextFormField(
                 controller: _email,
                 style: const TextStyle(color: Colors.white),
                 keyboardType: TextInputType.emailAddress,
-                decoration: _inputDecoration('Email', Icons.email_outlined),
-                validator: (value) {
-                  final text = value?.trim() ?? '';
-                  if (text.isEmpty) return null;
-
-                  final valid = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
-                  if (!valid.hasMatch(text)) {
-                    return 'Enter a valid email address';
-                  }
-                  return null;
-                },
+                decoration: _inputDecoration(
+                  'Email (e.g. sales@supplier.com) *',
+                  Icons.email_outlined,
+                ),
+                validator: _validateEmail,
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 16),
+              const Text(
+                'Quick-fill supplier hub address (or type below):',
+                style: TextStyle(
+                  color: Colors.white70,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: _addressPresets.map((preset) {
+                  return ActionChip(
+                    backgroundColor: _cardColor,
+                    side: const BorderSide(color: _blue, width: 0.8),
+                    label: Text(
+                      preset['label']!,
+                      style: const TextStyle(color: Colors.white, fontSize: 12),
+                    ),
+                    onPressed: () {
+                      setState(() {
+                        _address.text = preset['address']!;
+                      });
+                    },
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 10),
               TextFormField(
                 controller: _address,
                 style: const TextStyle(color: Colors.white),
                 maxLines: 2,
                 textCapitalization: TextCapitalization.words,
                 decoration: _inputDecoration(
-                  'Address',
+                  'Address *',
                   Icons.location_on_outlined,
                 ),
+                validator: (value) => _required(value, 'Address'),
               ),
               const SizedBox(height: 14),
               TextFormField(

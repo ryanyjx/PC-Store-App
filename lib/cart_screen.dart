@@ -15,6 +15,7 @@ class CartScreen extends StatefulWidget {
 }
 
 class _CartScreenState extends State<CartScreen> {
+  bool _checkingOut = false;
   double get cartTotal {
     double total = 0;
 
@@ -253,13 +254,37 @@ class _CartScreenState extends State<CartScreen> {
                       SizedBox(
                         width: double.infinity,
                         child: ElevatedButton(
-                          onPressed: widget.onCheckout,
+                          onPressed: _checkingOut
+                              ? null
+                              : () async {
+                            setState(() {
+                              _checkingOut = true;
+                            });
+                            try {
+                              await widget.onCheckout();
+                            } finally {
+                              if (mounted) {
+                                setState(() {
+                                  _checkingOut = false;
+                                });
+                              }
+                            }
+                          },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFF3D7BFF),
                             foregroundColor: Colors.white,
                             padding: const EdgeInsets.symmetric(vertical: 16),
                           ),
-                          child: const Text(
+                          child: _checkingOut
+                              ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.5,
+                              color: Colors.white,
+                            ),
+                          )
+                              : const Text(
                             'Checkout',
                             style: TextStyle(
                               fontSize: 16,
