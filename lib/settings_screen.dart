@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'privacy_information_screen.dart';
 import 'terms_conditions_screen.dart';
+import 'about_screen.dart';
 
 const Color _bgColor = Color(0xFF0D1117);
 const Color _cardColor = Color(0xFF1A2230);
@@ -72,7 +73,14 @@ class SettingsScreen extends StatelessWidget {
             icon: Icons.info_outline,
             title: 'About PC Store',
             subtitle: 'App information and version',
-            onTap: () {},
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const AboutScreen(),
+                ),
+              );
+            },
           ),
         ],
       ),
