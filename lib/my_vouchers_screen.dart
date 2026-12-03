@@ -65,6 +65,27 @@ class MyVouchersScreen extends StatelessWidget {
             );
           }
 
+          // Unused vouchers first, then Used vouchers.
+          // Within each group, newest redemption appears first.
+          vouchers.sort((a, b) {
+            final statusA = a.data()['status'] ?? 'Unused';
+            final statusB = b.data()['status'] ?? 'Unused';
+
+            if (statusA != statusB) {
+              if (statusA == 'Unused') return -1;
+              if (statusB == 'Unused') return 1;
+            }
+
+            final dateA = a.data()['redeemedAt'];
+            final dateB = b.data()['redeemedAt'];
+
+            final timeA = dateA is Timestamp ? dateA.toDate() : DateTime(2000);
+
+            final timeB = dateB is Timestamp ? dateB.toDate() : DateTime(2000);
+
+            return timeB.compareTo(timeA);
+          });
+
           return ListView.builder(
             padding: const EdgeInsets.all(16),
             itemCount: vouchers.length,
