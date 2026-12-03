@@ -72,29 +72,35 @@ class _StaffOrdersScreenState extends State<StaffOrdersScreen> {
       final orderRef = userRef.collection('orders').doc(orderId);
 
       await firestore.runTransaction((transaction) async {
+        // 1. ALL READS FIRST
         final orderSnap = await transaction.get(orderRef);
         if (!orderSnap.exists) {
           throw Exception('Order not found.');
         }
 
+        final shouldDeductPoints = newStatus == 'Cancelled' &&
+            currentStatus != 'Cancelled' &&
+            pointsEarned > 0;
+
+        var userSnap;
+        if (shouldDeductPoints) {
+        userSnap = await transaction.get(userRef);
+        }
+
+        // 2. ALL WRITES AFTER READS
         transaction.update(orderRef, {
-          'status': newStatus,
-          'updatedAt': FieldValue.serverTimestamp(),
+        'status': newStatus,
+        'updatedAt': FieldValue.serverTimestamp(),
         });
 
         // Deduct earned loyalty points if staff cancels an active order
-        if (newStatus == 'Cancelled' &&
-            currentStatus != 'Cancelled' &&
-            pointsEarned > 0) {
-          final userSnap = await transaction.get(userRef);
-          if (userSnap.exists) {
-            final currentPoints =
-                (userSnap.data()?['points'] as num?)?.toInt() ?? 0;
-            final updatedPoints = (currentPoints - pointsEarned) < 0
-                ? 0
-                : (currentPoints - pointsEarned);
-            transaction.update(userRef, {'points': updatedPoints});
-          }
+        if (shouldDeductPoints && userSnap != null && userSnap.exists) {
+        final currentPoints =
+        (userSnap.data()?['points'] as num?)?.toInt() ?? 0;
+        final updatedPoints = (currentPoints - pointsEarned) < 0
+        ? 0
+            : (currentPoints - pointsEarned);
+        transaction.update(userRef, {'points': updatedPoints});
         }
       });
 
