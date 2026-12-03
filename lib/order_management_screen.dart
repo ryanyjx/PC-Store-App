@@ -25,9 +25,6 @@ const List<String> _malaysianStates = [
   'Putrajaya',
 ];
 
-/// Reference to one of the logged-in customer's orders.
-/// Orders are stored at users/{uid}/orders/{orderId}, so a customer can only
-/// ever reach their own orders.
 DocumentReference<Map<String, dynamic>>? orderReference(String orderId) {
   final user = FirebaseAuth.instance.currentUser;
 
@@ -96,7 +93,7 @@ class OrderStatusChip extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------------
-// Order detail (View order detail, Update order address, Cancel order)
+// Order detail
 // ---------------------------------------------------------------------------
 
 class OrderDetailScreen extends StatelessWidget {
@@ -238,6 +235,38 @@ class OrderDetailScreen extends StatelessWidget {
     );
   }
 
+  Widget _summaryRow(
+    String label,
+    String amount, {
+    Color color = Colors.white70,
+    bool bold = false,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(
+                color: color,
+                fontWeight: bold ? FontWeight.bold : FontWeight.normal,
+              ),
+            ),
+          ),
+          Text(
+            amount,
+            style: TextStyle(
+              color: color,
+              fontWeight: bold ? FontWeight.bold : FontWeight.normal,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _cancelOrder(BuildContext context) async {
     final user = FirebaseAuth.instance.currentUser;
     final orderRef = orderReference(orderId);
@@ -270,15 +299,15 @@ class OrderDetailScreen extends StatelessWidget {
 
     if (confirm != true) return;
 
-    final userRef = FirebaseFirestore.instance.collection('users').doc(user.uid);
+    final userRef =
+        FirebaseFirestore.instance.collection('users').doc(user.uid);
 
     try {
-      final cancelled =
-      await FirebaseFirestore.instance.runTransaction<bool>((transaction) async {
+      final cancelled = await FirebaseFirestore.instance
+          .runTransaction<bool>((transaction) async {
         final orderSnapshot = await transaction.get(orderRef);
         final orderData = orderSnapshot.data();
 
-        // Only an order that is still Confirmed can be cancelled.
         if (orderData == null || orderData['status'] != 'Confirmed') {
           return false;
         }
@@ -289,9 +318,8 @@ class OrderDetailScreen extends StatelessWidget {
             (userSnapshot.data()?['points'] as num?)?.toInt() ?? 0;
         final pointsEarned = (orderData['pointsEarned'] as num?)?.toInt() ?? 0;
 
-        // Take back the loyalty points that this order earned.
         final newPoints =
-        currentPoints - pointsEarned < 0 ? 0 : currentPoints - pointsEarned;
+            currentPoints - pointsEarned < 0 ? 0 : currentPoints - pointsEarned;
 
         transaction.update(orderRef, {
           'status': 'Cancelled',
@@ -368,7 +396,14 @@ class OrderDetailScreen extends StatelessWidget {
 
         final status = order['status']?.toString() ?? 'Confirmed';
         final canChange = status == 'Confirmed';
+
         final total = (order['total'] as num?)?.toDouble() ?? 0;
+        final subtotal = (order['subtotal'] as num?)?.toDouble() ?? total;
+        final discount = (order['discount'] as num?)?.toDouble() ?? 0;
+        final voucherName = order['voucherName']?.toString() ?? '';
+
+        final hasVoucher = discount > 0;
+
         final pointsEarned = (order['pointsEarned'] as num?)?.toInt() ?? 0;
 
         final rawItems = (order['items'] as List?) ?? <dynamic>[];
@@ -383,7 +418,7 @@ class OrderDetailScreen extends StatelessWidget {
         final addressText = address.isEmpty
             ? 'No delivery address saved for this order.'
             : '${address['address'] ?? ''}\n'
-            '${address['postalCode'] ?? ''}, ${address['state'] ?? ''}';
+                '${address['postalCode'] ?? ''}, ${address['state'] ?? ''}';
 
         final shortId = orderId.length >= 6
             ? orderId.substring(0, 6).toUpperCase()
@@ -435,7 +470,8 @@ class OrderDetailScreen extends StatelessWidget {
               const SizedBox(height: 20),
               _sectionTitle('ITEMS'),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 decoration: BoxDecoration(
                   color: _cardColor,
                   borderRadius: BorderRadius.circular(15),
@@ -444,28 +480,36 @@ class OrderDetailScreen extends StatelessWidget {
                   children: [
                     for (final item in items) _itemTile(item),
                     const Divider(color: Colors.white12),
+
+                    // Order price breakdown
+                    _summaryRow(
+                      'Subtotal',
+                      'RM ${subtotal.toStringAsFixed(2)}',
+                    ),
+
+                    if (hasVoucher) ...[
+                      _summaryRow(
+                        voucherName.isNotEmpty
+                            ? 'Voucher: $voucherName'
+                            : 'Voucher Discount',
+                        '- RM ${discount.toStringAsFixed(2)}',
+                        color: Colors.greenAccent,
+                      ),
+                    ],
+
+                    const Divider(color: Colors.white12),
+
+                    _summaryRow(
+                      'Total Paid',
+                      'RM ${total.toStringAsFixed(2)}',
+                      color: _blue,
+                      bold: true,
+                    ),
+
+                    const Divider(color: Colors.white12),
+
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 8),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text(
-                            'Total',
-                            style: TextStyle(fontWeight: FontWeight.bold),
-                          ),
-                          Text(
-                            'RM ${total.toStringAsFixed(2)}',
-                            style: const TextStyle(
-                              color: _blue,
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
@@ -632,11 +676,10 @@ class _EditOrderAddressScreenState extends State<EditOrderAddressScreen> {
     });
 
     try {
-      final updated =
-      await FirebaseFirestore.instance.runTransaction<bool>((transaction) async {
+      final updated = await FirebaseFirestore.instance
+          .runTransaction<bool>((transaction) async {
         final snapshot = await transaction.get(orderRef);
 
-        // The address can only change while the order is still Confirmed.
         if (snapshot.data()?['status'] != 'Confirmed') {
           return false;
         }
@@ -761,13 +804,13 @@ class _EditOrderAddressScreenState extends State<EditOrderAddressScreen> {
               onPressed: isSaving ? null : saveAddress,
               icon: isSaving
                   ? const SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: Colors.white,
-                ),
-              )
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
                   : const Icon(Icons.save_outlined),
               label: Text(
                 isSaving ? 'Saving...' : 'Save Address',
