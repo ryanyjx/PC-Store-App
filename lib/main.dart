@@ -15,6 +15,7 @@ import 'order_history_screen.dart';
 import 'staff_home_screen.dart';
 import 'address_screen.dart';
 import 'services/paypal_service.dart';
+
 var globalCartItems = [
   {'a': null as dynamic}
 ]..clear();
