@@ -6,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'account_details_screen.dart';
 import 'address_screen.dart';
+import 'membership_rewards_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -358,6 +359,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   context,
                   MaterialPageRoute(
                     builder: (context) => const AddressScreen(),
+                  ),
+                );
+              },
+            ),
+            menuItem(
+              icon: Icons.stars,
+              title: 'Membership Points & Rewards',
+              subtitle: 'View points and redeem vouchers',
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const MembershipRewardsScreen(),
                   ),
                 );
               },
