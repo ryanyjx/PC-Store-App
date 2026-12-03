@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'account_details_screen.dart';
 import 'address_screen.dart';
 import 'membership_rewards_screen.dart';
+import 'help_support_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -392,9 +393,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
               title: 'Help & Support',
               subtitle: 'Get help with PC Store',
               onTap: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Help & Support will be added later.'),
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const HelpSupportScreen(),
                   ),
                 );
               },
