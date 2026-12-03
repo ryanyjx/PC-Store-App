@@ -1,6 +1,66 @@
 import 'package:flutter/material.dart';
 import 'product_details_screen.dart';
 
+// Same options as Staff Portal.
+const List<String> productCategories = [
+  'GPU',
+  'CPU',
+  'RAM',
+  'Storage',
+  'Motherboard',
+  'Power Supply',
+  'Cooling',
+  'Case',
+];
+
+const Map<String, List<String>> categoryBrands = {
+  'GPU': [
+    'ASUS',
+    'MSI',
+    'Gigabyte',
+    'Zotac',
+    'Sapphire',
+    'PowerColor',
+    'XFX',
+  ],
+  'CPU': ['AMD', 'Intel'],
+  'RAM': [
+    'Corsair',
+    'Kingston',
+    'G.Skill',
+    'Crucial',
+    'TeamGroup',
+  ],
+  'Storage': [
+    'Samsung',
+    'Western Digital',
+    'Seagate',
+    'Kingston',
+  ],
+  'Motherboard': ['ASUS', 'MSI', 'Gigabyte'],
+  'Power Supply': [
+    'Corsair',
+    'Seasonic',
+    'Cooler Master',
+    'Thermaltake',
+  ],
+  'Cooling': [
+    'Noctua',
+    'DeepCool',
+    'Arctic',
+    'Cooler Master',
+  ],
+  'Case': [
+    'NZXT',
+    'Lian Li',
+    'Corsair',
+    'Fractal Design',
+    'Cooler Master',
+    'Thermaltake',
+    'Phanteks',
+  ],
+};
+
 class ProductsScreen extends StatefulWidget {
   final List<Map<String, dynamic>> products;
   final Function(Map<String, dynamic>, int) onAddToCart;
@@ -19,31 +79,18 @@ class _ProductsScreenState extends State<ProductsScreen> {
   final TextEditingController searchController = TextEditingController();
 
   String searchQuery = '';
-  String selectedCategory = 'All';
-  String selectedBrand = 'All';
+  String selectedCategory = 'All Categories';
+  String selectedBrand = 'All Brands';
 
-  RangeValues priceRange = const RangeValues(0, 3000);
+  RangeValues priceRange = const RangeValues(0, 10000);
 
-  List<String> get categories {
-    final values = widget.products
-        .map((product) => product['category']?.toString() ?? '')
-        .where((value) => value.isNotEmpty)
-        .toSet()
-        .toList()
-      ..sort();
+  List<String> get availableBrands {
+    if (selectedCategory == 'All Categories') {
+      return categoryBrands.values.expand((brands) => brands).toSet().toList()
+        ..sort();
+    }
 
-    return ['All', ...values];
-  }
-
-  List<String> get brands {
-    final values = widget.products
-        .map((product) => product['brand']?.toString() ?? '')
-        .where((value) => value.isNotEmpty)
-        .toSet()
-        .toList()
-      ..sort();
-
-    return ['All', ...values];
+    return categoryBrands[selectedCategory] ?? [];
   }
 
   List<Map<String, dynamic>> get filteredProducts {
@@ -54,9 +101,13 @@ class _ProductsScreenState extends State<ProductsScreen> {
       final price = (product['price'] as num?)?.toDouble() ?? 0;
 
       final matchesSearch = name.contains(searchQuery.toLowerCase());
+
       final matchesCategory =
-          selectedCategory == 'All' || category == selectedCategory;
-      final matchesBrand = selectedBrand == 'All' || brand == selectedBrand;
+          selectedCategory == 'All Categories' || category == selectedCategory;
+
+      final matchesBrand =
+          selectedBrand == 'All Brands' || brand == selectedBrand;
+
       final matchesPrice = price >= priceRange.start && price <= priceRange.end;
 
       return matchesSearch && matchesCategory && matchesBrand && matchesPrice;
@@ -129,6 +180,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const SizedBox(height: 16),
+
             TextField(
               controller: searchController,
               onChanged: (value) {
@@ -147,51 +199,12 @@ class _ProductsScreenState extends State<ProductsScreen> {
                 ),
               ),
             ),
+
             const SizedBox(height: 20),
+
+            // BRAND LEFT, CATEGORY RIGHT
             Row(
               children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'CATEGORY',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.grey,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      DropdownButtonFormField<String>(
-                        value: categories.contains(selectedCategory)
-                            ? selectedCategory
-                            : 'All',
-                        isExpanded: true,
-                        decoration: InputDecoration(
-                          filled: true,
-                          fillColor: const Color(0xFF1A2230),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide.none,
-                          ),
-                        ),
-                        items: categories.map((category) {
-                          return DropdownMenuItem(
-                            value: category,
-                            child: Text(category),
-                          );
-                        }).toList(),
-                        onChanged: (value) {
-                          setState(() {
-                            selectedCategory = value ?? 'All';
-                          });
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -206,27 +219,92 @@ class _ProductsScreenState extends State<ProductsScreen> {
                       ),
                       const SizedBox(height: 8),
                       DropdownButtonFormField<String>(
-                        value: brands.contains(selectedBrand)
-                            ? selectedBrand
-                            : 'All',
+                        value: selectedBrand,
                         isExpanded: true,
+                        dropdownColor: const Color(0xFF1A2230),
+                        style: const TextStyle(color: Colors.white),
                         decoration: InputDecoration(
                           filled: true,
                           fillColor: const Color(0xFF1A2230),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 14,
+                          ),
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
                             borderSide: BorderSide.none,
                           ),
                         ),
-                        items: brands.map((brand) {
-                          return DropdownMenuItem(
-                            value: brand,
-                            child: Text(brand),
-                          );
-                        }).toList(),
+                        items: [
+                          const DropdownMenuItem(
+                            value: 'All Brands',
+                            child: Text('All Brands'),
+                          ),
+                          ...availableBrands.map((brand) {
+                            return DropdownMenuItem(
+                              value: brand,
+                              child: Text(brand),
+                            );
+                          }),
+                        ],
                         onChanged: (value) {
                           setState(() {
-                            selectedBrand = value ?? 'All';
+                            selectedBrand = value ?? 'All Brands';
+                          });
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'CATEGORY',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.grey,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      DropdownButtonFormField<String>(
+                        value: selectedCategory,
+                        isExpanded: true,
+                        dropdownColor: const Color(0xFF1A2230),
+                        style: const TextStyle(color: Colors.white),
+                        decoration: InputDecoration(
+                          filled: true,
+                          fillColor: const Color(0xFF1A2230),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 14,
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide.none,
+                          ),
+                        ),
+                        items: [
+                          const DropdownMenuItem(
+                            value: 'All Categories',
+                            child: Text('All Categories'),
+                          ),
+                          ...productCategories.map((category) {
+                            return DropdownMenuItem(
+                              value: category,
+                              child: Text(category),
+                            );
+                          }),
+                        ],
+                        onChanged: (value) {
+                          setState(() {
+                            selectedCategory = value ?? 'All Categories';
+
+                            // Reset brand when category changes.
+                            selectedBrand = 'All Brands';
                           });
                         },
                       ),
@@ -235,7 +313,9 @@ class _ProductsScreenState extends State<ProductsScreen> {
                 ),
               ],
             ),
+
             const SizedBox(height: 24),
+
             const Text(
               'PRICE RANGE',
               style: TextStyle(
@@ -243,7 +323,9 @@ class _ProductsScreenState extends State<ProductsScreen> {
                 fontWeight: FontWeight.bold,
               ),
             ),
+
             const SizedBox(height: 8),
+
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -257,6 +339,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                 ),
               ],
             ),
+
             RangeSlider(
               values: priceRange,
               min: 0,
@@ -269,7 +352,9 @@ class _ProductsScreenState extends State<ProductsScreen> {
                 });
               },
             ),
+
             const SizedBox(height: 20),
+
             Align(
               alignment: Alignment.centerRight,
               child: Text(
@@ -280,7 +365,9 @@ class _ProductsScreenState extends State<ProductsScreen> {
                 ),
               ),
             ),
+
             const SizedBox(height: 16),
+
             if (filteredProducts.isEmpty)
               const Padding(
                 padding: EdgeInsets.all(30),
