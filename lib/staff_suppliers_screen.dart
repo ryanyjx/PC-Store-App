@@ -94,9 +94,9 @@ InputDecoration _inputDecoration(String label, IconData icon) {
 }
 
 Future<bool> _confirmDeleteSupplier(
-    BuildContext context,
-    Supplier supplier,
-    ) async {
+  BuildContext context,
+  Supplier supplier,
+) async {
   final confirm = await showDialog<bool>(
     context: context,
     builder: (dialogContext) => AlertDialog(
@@ -179,7 +179,12 @@ class _Message extends StatelessWidget {
 // ---------------------------------------------------------------------------
 
 class StaffSuppliersScreen extends StatefulWidget {
-  const StaffSuppliersScreen({super.key});
+  final bool embedded;
+
+  const StaffSuppliersScreen({
+    super.key,
+    this.embedded = false,
+  });
 
   @override
   State<StaffSuppliersScreen> createState() => _StaffSuppliersScreenState();
@@ -219,13 +224,15 @@ class _StaffSuppliersScreenState extends State<StaffSuppliersScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: _bgColor,
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF1A2230),
-        title: const Text(
-          'Manage Suppliers',
-          style: TextStyle(color: Colors.white),
-        ),
-      ),
+      appBar: widget.embedded
+          ? null
+          : AppBar(
+              backgroundColor: const Color(0xFF1A2230),
+              title: const Text(
+                'Manage Suppliers',
+                style: TextStyle(color: Colors.white),
+              ),
+            ),
       body: FutureBuilder<bool>(
         future: _staffFuture,
         builder: (context, snapshot) {
@@ -304,7 +311,7 @@ class _StaffSuppliersScreenState extends State<StaffSuppliersScreen> {
                   .toList();
 
               suppliers.sort(
-                    (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+                (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
               );
 
               final filtered = suppliers.where((supplier) {
@@ -503,8 +510,8 @@ class SupplierDetailScreen extends StatelessWidget {
 
         final supplier = Supplier.fromDoc(doc);
         final data = doc.data() ?? <String, dynamic>{};
-        final updatedBy = (data['updatedBy'] ?? data['createdBy'] ?? '')
-            .toString();
+        final updatedBy =
+            (data['updatedBy'] ?? data['createdBy'] ?? '').toString();
 
         return Scaffold(
           backgroundColor: _bgColor,
@@ -598,23 +605,28 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
   final _addressPresets = const [
     {
       'label': 'KL - Lowyat Plaza',
-      'address': 'Lot 3-12, Plaza Low Yat, Jalan Bukit Bintang, 55100 Kuala Lumpur, Wilayah Persekutuan',
+      'address':
+          'Lot 3-12, Plaza Low Yat, Jalan Bukit Bintang, 55100 Kuala Lumpur, Wilayah Persekutuan',
     },
     {
       'label': 'Selangor - PJ Tech Park',
-      'address': 'No. 18, Jalan Tandang, Seksyen 51, 46050 Petaling Jaya, Selangor',
+      'address':
+          'No. 18, Jalan Tandang, Seksyen 51, 46050 Petaling Jaya, Selangor',
     },
     {
       'label': 'Selangor - Subang Hi-Tech',
-      'address': 'Lot 22, Subang Hi-Tech Industrial Park, 47500 Subang Jaya, Selangor',
+      'address':
+          'Lot 22, Subang Hi-Tech Industrial Park, 47500 Subang Jaya, Selangor',
     },
     {
       'label': 'Penang - Bayan Lepas',
-      'address': 'Plot 45, Bayan Lepas Free Industrial Zone, 11900 Bayan Lepas, Pulau Pinang',
+      'address':
+          'Plot 45, Bayan Lepas Free Industrial Zone, 11900 Bayan Lepas, Pulau Pinang',
     },
     {
       'label': 'Johor - Tebrau Industrial',
-      'address': 'No. 8, Jalan Firma 2, Kawasan Perindustrian Tebrau IV, 81100 Johor Bahru, Johor',
+      'address':
+          'No. 8, Jalan Firma 2, Kawasan Perindustrian Tebrau IV, 81100 Johor Bahru, Johor',
     },
   ];
 
@@ -655,7 +667,7 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
   /// True if another supplier already has the same value in [field].
   Future<bool> _alreadyUsed(String field, String value) async {
     final result =
-    await _suppliersRef.where(field, isEqualTo: value).limit(2).get();
+        await _suppliersRef.where(field, isEqualTo: value).limit(2).get();
 
     return result.docs.any((doc) => doc.id != widget.supplier?.id);
   }
@@ -716,9 +728,8 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
 
     final name = _name.text.trim();
     final registrationNo =
-    _registrationNo.text.replaceAll(RegExp(r'[\s\-]'), '').trim();
-    final cleanPhone =
-    _phone.text.replaceAll(RegExp(r'[\s\-]'), '').trim();
+        _registrationNo.text.replaceAll(RegExp(r'[\s\-]'), '').trim();
+    final cleanPhone = _phone.text.replaceAll(RegExp(r'[\s\-]'), '').trim();
 
     try {
       // Stop duplicate suppliers by name or SSM registration number.
@@ -736,7 +747,8 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
         setState(() {
           _saving = false;
         });
-        _showMessage('A supplier with this registration number already exists.');
+        _showMessage(
+            'A supplier with this registration number already exists.');
         return;
       }
 
@@ -843,7 +855,8 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
                 ).copyWith(
                   hintText: 'e.g. 0123456789',
                   hintStyle: const TextStyle(color: Colors.white38),
-                  helperText: 'Format: 9-11 digits starting with 0 (e.g. 0123456789)',
+                  helperText:
+                      'Format: 9-11 digits starting with 0 (e.g. 0123456789)',
                   helperStyle: const TextStyle(color: Colors.white54),
                   counterStyle: const TextStyle(color: Colors.white54),
                 ),
@@ -932,20 +945,20 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
                   ),
                   child: _saving
                       ? const SizedBox(
-                    height: 22,
-                    width: 22,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.5,
-                      color: Colors.white,
-                    ),
-                  )
+                          height: 22,
+                          width: 22,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.5,
+                            color: Colors.white,
+                          ),
+                        )
                       : Text(
-                    _isEditing ? 'Save Changes' : 'Add Supplier',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                    ),
-                  ),
+                          _isEditing ? 'Save Changes' : 'Add Supplier',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                          ),
+                        ),
                 ),
               ),
             ],
