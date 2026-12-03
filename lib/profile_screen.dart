@@ -8,6 +8,7 @@ import 'account_details_screen.dart';
 import 'address_screen.dart';
 import 'membership_rewards_screen.dart';
 import 'help_support_screen.dart';
+import 'settings_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -406,9 +407,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
               title: 'Settings',
               subtitle: 'Manage your app preferences',
               onTap: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Settings will be added later.'),
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const SettingsScreen(),
                   ),
                 );
               },
