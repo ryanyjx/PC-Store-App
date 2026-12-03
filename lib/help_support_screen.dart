@@ -144,8 +144,7 @@ class HelpSupportScreen extends StatelessWidget {
                 SizedBox(height: 8),
                 Text(
                   'Please contact the PC Store administrator '
-                  'for further assistance at'
-                  'ryanyap07@gmail.com',
+                  'for further assistance at ryanyap07@gmail.com.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: Colors.white54,
