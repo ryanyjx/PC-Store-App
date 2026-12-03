@@ -19,6 +19,7 @@ import 'services/paypal_service.dart';
 var globalCartItems = [
   {'a': null as dynamic}
 ]..clear();
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
@@ -103,21 +104,19 @@ class AuthGate extends StatelessWidget {
               }
 
               final accountData = accountSnapshot.data?.data();
+
               if (accountData?['isDeleted'] == true) {
                 return const DeletedAccountScreen();
               }
 
-              // Check whether the account is blocked.
               if (accountData?['isBlocked'] == true) {
                 return const BlockedAccountScreen();
               }
 
-              // Check email verification.
               if (!user.emailVerified) {
                 return const VerificationScreen();
               }
 
-              // Check account role.
               final role = accountData?['role'];
 
               if (role == 'staff') {
@@ -280,7 +279,6 @@ class _HomeScreenState extends State<HomeScreen> {
         final mergedQuantity =
             (cartItems[existingIndex]['quantity'] as int) + quantity;
 
-        // The quantity in the cart can never go above the available stock.
         cartItems[existingIndex]['quantity'] =
             (stock > 0 && mergedQuantity > stock) ? stock : mergedQuantity;
       } else {
@@ -292,22 +290,28 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  Future<void> checkout() async {
+  Future<void> checkout({
+    required double discount,
+    String? voucherId,
+  }) async {
     if (cartItems.isEmpty || isCheckingOut) return;
 
     final user = FirebaseAuth.instance.currentUser;
 
     if (user == null) return;
 
-    // A delivery address is needed before an order can be placed.
-    final userDocument = await FirebaseFirestore.instance
-        .collection('users')
-        .doc(user.uid)
-        .get();
+    final userRef =
+        FirebaseFirestore.instance.collection('users').doc(user.uid);
+
+    // Get the customer's delivery address.
+    final userDocument = await userRef.get();
 
     final userData = userDocument.data() ?? <String, dynamic>{};
+
     final deliveryAddress = (userData['address'] ?? '').toString().trim();
+
     final deliveryPostalCode = (userData['postalCode'] ?? '').toString().trim();
+
     final deliveryState = (userData['state'] ?? '').toString().trim();
 
     if (!mounted) return;
@@ -341,15 +345,19 @@ class _HomeScreenState extends State<HomeScreen> {
       if (goToAddress == true && mounted) {
         Navigator.push(
           context,
-          MaterialPageRoute(builder: (_) => const AddressScreen()),
+          MaterialPageRoute(
+            builder: (_) => const AddressScreen(),
+          ),
         );
       }
+
       return;
     }
 
-    // Re-check the current stock of every item before the order is confirmed.
+    // Check the current stock of every item.
     for (final item in cartItems) {
       final product = item['product'] as Map<String, dynamic>;
+
       final productId = (product['productId'] ?? '').toString();
 
       if (productId.isEmpty) continue;
@@ -363,6 +371,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
       final currentStock =
           (productDocument.data()?['stock'] as num?)?.toInt() ?? 0;
+
       final wantedQuantity = (item['quantity'] as num).toInt();
 
       if (!productDocument.exists || currentStock <= 0) {
@@ -390,37 +399,19 @@ class _HomeScreenState extends State<HomeScreen> {
       }
     }
 
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('Confirm Purchase'),
-          content: Text(
-            'Your total is RM ${cartItems.fold<double>(
-              0,
-              (total, item) {
-                final product = item['product'] as Map<String, dynamic>;
-                final quantity = item['quantity'] as int;
+    // Calculate the subtotal before applying the voucher.
+    final subtotal = cartItems.fold<double>(
+      0,
+      (sum, item) {
+        final product = item['product'] as Map<String, dynamic>;
 
-                return total + (product['price'] as num) * quantity;
-              },
-            ).toStringAsFixed(2)}.\n\nYou will pay with PayPal. Continue?',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Cancel'),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('Pay with PayPal'),
-            ),
-          ],
-        );
+        final quantity = (item['quantity'] as num).toInt();
+
+        final price = (product['price'] as num?)?.toDouble() ?? 0;
+
+        return sum + (price * quantity);
       },
     );
-
-    if (confirmed != true || !mounted) return;
 
     setState(() {
       isCheckingOut = true;
@@ -429,17 +420,103 @@ class _HomeScreenState extends State<HomeScreen> {
     PayPalResult? payment;
 
     try {
-      final total = cartItems.fold<double>(
-        0,
-        (sum, item) {
-          final product = item['product'] as Map<String, dynamic>;
-          final quantity = item['quantity'] as int;
+      DocumentReference<Map<String, dynamic>>? voucherRef;
+      String? voucherName;
+      double actualDiscount = 0;
 
-          return sum + (product['price'] as num) * quantity;
+      // Verify the selected voucher using Firestore.
+      if (voucherId != null) {
+        voucherRef = userRef.collection('vouchers').doc(voucherId);
+
+        final voucherDocument = await voucherRef.get();
+
+        if (!voucherDocument.exists) {
+          throw Exception('The selected voucher could not be found.');
+        }
+
+        final voucherData = voucherDocument.data()!;
+
+        if (voucherData['status'] != 'Unused') {
+          throw Exception(
+            'This voucher has already been used or is unavailable.',
+          );
+        }
+
+        actualDiscount = (voucherData['discount'] as num?)?.toDouble() ?? 0;
+
+        voucherName = (voucherData['name'] ?? 'Membership Voucher').toString();
+
+        if ((actualDiscount - discount).abs() > 0.01) {
+          throw Exception(
+            'The voucher discount has changed. Please select it again.',
+          );
+        }
+      } else if (discount > 0) {
+        throw Exception('Please select a valid voucher.');
+      }
+
+      // Never allow a discount larger than the cart subtotal.
+      actualDiscount = actualDiscount.clamp(0.0, subtotal).toDouble();
+
+      final total = (subtotal - actualDiscount).clamp(0.0, subtotal).toDouble();
+
+      // Points are calculated from the amount actually paid.
+      final pointsEarned = total.floor();
+
+      if (!mounted) return;
+
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) {
+          return AlertDialog(
+            title: const Text('Confirm Purchase'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Subtotal: RM ${subtotal.toStringAsFixed(2)}'),
+                if (actualDiscount > 0) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    'Voucher discount: -RM '
+                    '${actualDiscount.toStringAsFixed(2)}',
+                    style: const TextStyle(color: Colors.greenAccent),
+                  ),
+                ],
+                const Divider(height: 24),
+                Text(
+                  'Total: RM ${total.toStringAsFixed(2)}',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 18,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  total > 0
+                      ? 'You will pay with PayPal. Continue?'
+                      : 'Your voucher covers the full amount. '
+                          'Continue placing your order?',
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Cancel'),
+              ),
+              ElevatedButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: Text(
+                  total > 0 ? 'Pay with PayPal' : 'Place Order',
+                ),
+              ),
+            ],
+          );
         },
       );
 
-      final pointsEarned = total.floor();
+      if (confirmed != true || !mounted) return;
 
       final orderItems = cartItems.map((item) {
         final product = item['product'] as Map<String, dynamic>;
@@ -455,122 +532,98 @@ class _HomeScreenState extends State<HomeScreen> {
         };
       }).toList();
 
-      // Pay first. The order is only saved if PayPal confirms the payment.
-      final paymentResult = await PayPalService.pay(
-        context: context,
-        amount: total,
-      );
-      payment = paymentResult;
-
-      if (!mounted) return;
-
-      if (!paymentResult.success) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              paymentResult.message ?? 'Payment was not completed.',
-            ),
-          ),
+      // Only call PayPal when there is an amount to pay.
+      if (total > 0) {
+        final paymentResult = await PayPalService.pay(
+          context: context,
+          amount: total,
         );
-        return;
-      }
 
-      final userRef =
-          FirebaseFirestore.instance.collection('users').doc(user.uid);
+        payment = paymentResult;
+
+        if (!mounted) return;
+
+        if (!paymentResult.success) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                paymentResult.message ?? 'Payment was not completed.',
+              ),
+            ),
+          );
+          return;
+        }
+      }
 
       final orderRef = userRef.collection('orders').doc();
 
-      await FirebaseFirestore.instance.runTransaction((transaction) async {
-        // Get the user's latest points.
-        final userSnapshot = await transaction.get(userRef);
+      // Save the order and mark the voucher as used in one transaction.
+      final selectedVoucherRef = voucherRef;
 
-        final currentPoints =
-            (userSnapshot.data()?['points'] as num?)?.toInt() ?? 0;
+      await FirebaseFirestore.instance.runTransaction(
+        (transaction) async {
+          final userSnapshot = await transaction.get(userRef);
 
-        // Prepare references for every purchased product.
-        final productRefs = cartItems.map((item) {
-          final product = item['product'] as Map<String, dynamic>;
-          final productId = (product['productId'] ?? '').toString();
+          final currentPoints =
+              (userSnapshot.data()?['points'] as num?)?.toInt() ?? 0;
 
-          if (productId.isEmpty) {
-            throw Exception(
-              'Product ${product['name']} has no Firestore product ID.',
-            );
+          // Re-check the voucher inside the transaction.
+          if (selectedVoucherRef != null) {
+            final voucherSnapshot = await transaction.get(selectedVoucherRef);
+
+            if (!voucherSnapshot.exists ||
+                voucherSnapshot.data()?['status'] != 'Unused') {
+              throw Exception(
+                'This voucher is no longer available. '
+                'Please contact support if payment was already made.',
+              );
+            }
+
+            final latestDiscount =
+                (voucherSnapshot.data()?['discount'] as num?)?.toDouble() ?? 0;
+
+            if ((latestDiscount - actualDiscount).abs() > 0.01) {
+              throw Exception('The voucher discount is no longer valid.');
+            }
+
+            transaction.update(selectedVoucherRef, {
+              'status': 'Used',
+              'usedAt': FieldValue.serverTimestamp(),
+            });
           }
 
-          return FirebaseFirestore.instance
-              .collection('products')
-              .doc(productId);
-        }).toList();
+          transaction.set(
+            userRef,
+            {
+              'points': currentPoints + pointsEarned,
+              'updatedAt': FieldValue.serverTimestamp(),
+            },
+            SetOptions(merge: true),
+          );
 
-        // Read all product documents before making any changes.
-        final productSnapshots = [];
-
-        for (final productRef in productRefs) {
-          productSnapshots.add(await transaction.get(productRef));
-        }
-
-        // Check stock again using the latest Firestore values.
-        for (int i = 0; i < cartItems.length; i++) {
-          final product = cartItems[i]['product'] as Map<String, dynamic>;
-          final quantity = (cartItems[i]['quantity'] as num).toInt();
-          final productSnapshot = productSnapshots[i];
-
-          if (!productSnapshot.exists) {
-            throw Exception('${product['name']} is no longer available.');
-          }
-
-          final currentStock =
-              (productSnapshot.data()?['stock'] as num?)?.toInt() ?? 0;
-
-          if (currentStock < quantity) {
-            throw Exception(
-              'Not enough stock for ${product['name']}. '
-              'Available stock: $currentStock.',
-            );
-          }
-        }
-
-        // Deduct the purchased quantity from each product's stock.
-        for (int i = 0; i < cartItems.length; i++) {
-          final quantity = (cartItems[i]['quantity'] as num).toInt();
-          final currentStock =
-              (productSnapshots[i].data()?['stock'] as num).toInt();
-
-          transaction.update(productRefs[i], {
-            'stock': currentStock - quantity,
-            'updatedAt': FieldValue.serverTimestamp(),
+          transaction.set(orderRef, {
+            'items': orderItems,
+            'subtotal': subtotal,
+            'discount': actualDiscount,
+            'voucherId': voucherId,
+            'voucherName': voucherName,
+            'total': total,
+            'pointsEarned': pointsEarned,
+            'createdAt': FieldValue.serverTimestamp(),
+            'status': 'Confirmed',
+            'paymentMethod':
+                total > 0 ? 'PayPal (Sandbox)' : 'Membership Voucher',
+            'paymentStatus': 'Paid',
+            'paypalOrderId': payment?.orderId ?? '',
+            'paypalCaptureId': payment?.captureId ?? '',
+            'shippingAddress': {
+              'address': deliveryAddress,
+              'postalCode': deliveryPostalCode,
+              'state': deliveryState,
+            },
           });
-        }
-
-        // Award loyalty points.
-        transaction.set(
-          userRef,
-          {
-            'points': currentPoints + pointsEarned,
-            'updatedAt': FieldValue.serverTimestamp(),
-          },
-          SetOptions(merge: true),
-        );
-
-        // Save the order.
-        transaction.set(orderRef, {
-          'items': orderItems,
-          'total': total,
-          'pointsEarned': pointsEarned,
-          'createdAt': FieldValue.serverTimestamp(),
-          'status': 'Confirmed',
-          'paymentMethod': 'PayPal (Sandbox)',
-          'paymentStatus': 'Paid',
-          'paypalOrderId': paymentResult.orderId,
-          'paypalCaptureId': paymentResult.captureId,
-          'shippingAddress': {
-            'address': deliveryAddress,
-            'postalCode': deliveryPostalCode,
-            'state': deliveryState,
-          },
-        });
-      });
+        },
+      );
 
       if (!mounted) return;
 
@@ -582,7 +635,10 @@ class _HomeScreenState extends State<HomeScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Payment successful! Order confirmed and you earned $pointsEarned points.',
+            total > 0
+                ? 'Payment successful! Order confirmed and you earned '
+                    '$pointsEarned points.'
+                : 'Order confirmed! Your voucher covered the full amount.',
           ),
         ),
       );
@@ -593,8 +649,8 @@ class _HomeScreenState extends State<HomeScreen> {
         SnackBar(
           content: Text(
             payment?.success == true
-                ? 'Your PayPal payment went through (ID: ${payment?.orderId}) '
-                    'but the order could not be saved: $e'
+                ? 'Your PayPal payment went through (ID: '
+                    '${payment?.orderId}) but the order could not be saved: $e'
                 : 'Checkout failed: $e',
           ),
         ),
@@ -792,6 +848,13 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ],
                   ),
+                  actions: [
+                    IconButton(
+                      onPressed: () {},
+                      icon: const Icon(Icons.notifications_outlined),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
                 ),
           body: selectedIndex == 1
               ? ProductsScreen(
