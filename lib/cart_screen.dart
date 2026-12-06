@@ -2,22 +2,26 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+typedef JsonMap = Map<String, dynamic>;
+
 const Color _bgColor = Color(0xFF0D1117);
 const Color _cardColor = Color(0xFF1A2230);
 const Color _blue = Color(0xFF3D7BFF);
 const Color _green = Color(0xFF65D6A0);
 
 class CartScreen extends StatefulWidget {
-  final List<Map<String, dynamic>> cartItems;
+  final List<JsonMap> cartItems;
   final Future<void> Function({
-    required double discount,
-    String? voucherId,
+  required double discount,
+  String? voucherId,
   }) onCheckout;
+  final VoidCallback? onCartUpdated;
 
   const CartScreen({
     super.key,
     required this.cartItems,
     required this.onCheckout,
+    this.onCartUpdated,
   });
 
   @override
@@ -35,7 +39,7 @@ class _CartScreenState extends State<CartScreen> {
     double total = 0;
 
     for (final item in widget.cartItems) {
-      final product = item['product'] as Map<String, dynamic>;
+      final product = item['product'] as JsonMap;
       final quantity = (item['quantity'] as num).toInt();
       final price = (product['price'] as num?)?.toDouble() ?? 0;
 
@@ -49,7 +53,7 @@ class _CartScreenState extends State<CartScreen> {
     return (cartTotal - _selectedDiscount).clamp(0, cartTotal).toDouble();
   }
 
-  CollectionReference<Map<String, dynamic>> get _voucherCollection {
+  CollectionReference<JsonMap> get _voucherCollection {
     final uid = FirebaseAuth.instance.currentUser!.uid;
 
     return FirebaseFirestore.instance
@@ -112,13 +116,14 @@ class _CartScreenState extends State<CartScreen> {
     setState(() {
       widget.cartItems.removeAt(index);
     });
+    widget.onCartUpdated?.call();
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('"$productName" removed from cart.')),
     );
   }
 
-  Widget buildProductImage(Map<String, dynamic> product) {
+  Widget buildProductImage(JsonMap product) {
     final imageUrl = product['imageUrl']?.toString() ?? '';
     final oldImage = product['image']?.toString() ?? '';
 
@@ -164,9 +169,9 @@ class _CartScreenState extends State<CartScreen> {
       return const SizedBox.shrink();
     }
 
-    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+    return StreamBuilder<QuerySnapshot<JsonMap>>(
       stream:
-          _voucherCollection.where('status', isEqualTo: 'Unused').snapshots(),
+      _voucherCollection.where('status', isEqualTo: 'Unused').snapshots(),
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return const Text(
@@ -186,7 +191,6 @@ class _CartScreenState extends State<CartScreen> {
 
         final vouchers = snapshot.data?.docs ?? [];
 
-        // Clear the selection if the selected voucher is no longer available.
         if (_selectedVoucherId != null &&
             !vouchers.any((doc) => doc.id == _selectedVoucherId)) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -434,7 +438,7 @@ class _CartScreenState extends State<CartScreen> {
       ),
       builder: (sheetContext) {
         return SafeArea(
-          child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          child: StreamBuilder<QuerySnapshot<JsonMap>>(
             stream: _voucherCollection
                 .where('status', isEqualTo: 'Unused')
                 .snapshots(),
@@ -495,133 +499,133 @@ class _CartScreenState extends State<CartScreen> {
                         ),
                       )
                     else if (vouchers.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.all(20),
-                        child: Center(
-                          child: Text(
-                            'No unused vouchers available.',
-                            style: TextStyle(color: Colors.white54),
+                        const Padding(
+                          padding: EdgeInsets.all(20),
+                          child: Center(
+                            child: Text(
+                              'No unused vouchers available.',
+                              style: TextStyle(color: Colors.white54),
+                            ),
                           ),
-                        ),
-                      )
-                    else
-                      Flexible(
-                        child: ListView.separated(
-                          shrinkWrap: true,
-                          itemCount: vouchers.length,
-                          separatorBuilder: (_, __) =>
-                              const SizedBox(height: 10),
-                          itemBuilder: (context, index) {
-                            final doc = vouchers[index];
-                            final voucher = doc.data();
+                        )
+                      else
+                        Flexible(
+                          child: ListView.separated(
+                            shrinkWrap: true,
+                            itemCount: vouchers.length,
+                            separatorBuilder: (_, __) =>
+                            const SizedBox(height: 10),
+                            itemBuilder: (context, index) {
+                              final doc = vouchers[index];
+                              final voucher = doc.data();
 
-                            final name =
-                                voucher['name']?.toString() ?? 'Voucher';
-                            final discount =
-                                (voucher['discount'] as num?)?.toDouble() ?? 0;
-                            final points =
-                                (voucher['pointsUsed'] as num?)?.toInt() ?? 0;
+                              final name =
+                                  voucher['name']?.toString() ?? 'Voucher';
+                              final discount =
+                                  (voucher['discount'] as num?)?.toDouble() ?? 0;
+                              final points =
+                                  (voucher['pointsUsed'] as num?)?.toInt() ?? 0;
 
-                            final selected = _selectedVoucherId == doc.id;
+                              final selected = _selectedVoucherId == doc.id;
 
-                            return InkWell(
-                              borderRadius: BorderRadius.circular(14),
-                              onTap: () {
-                                _selectVoucher(
-                                  voucherId: doc.id,
-                                  name: name,
-                                  discount: discount,
-                                );
+                              return InkWell(
+                                borderRadius: BorderRadius.circular(14),
+                                onTap: () {
+                                  _selectVoucher(
+                                    voucherId: doc.id,
+                                    name: name,
+                                    discount: discount,
+                                  );
 
-                                Navigator.pop(sheetContext);
-                              },
-                              child: Container(
-                                padding: const EdgeInsets.all(14),
-                                decoration: BoxDecoration(
-                                  color: selected
-                                      ? const Color(0xFF263F70)
-                                      : const Color(0xFF222D3D),
-                                  borderRadius: BorderRadius.circular(14),
-                                  border: Border.all(
-                                    color: selected ? _blue : Colors.white12,
-                                    width: selected ? 1.5 : 1,
-                                  ),
-                                ),
-                                child: Row(
-                                  children: [
-                                    Container(
-                                      width: 48,
-                                      height: 48,
-                                      alignment: Alignment.center,
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFF17352F),
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                      child: const Icon(
-                                        Icons.local_offer,
-                                        color: _green,
-                                        size: 25,
-                                      ),
+                                  Navigator.pop(sheetContext);
+                                },
+                                child: Container(
+                                  padding: const EdgeInsets.all(14),
+                                  decoration: BoxDecoration(
+                                    color: selected
+                                        ? const Color(0xFF263F70)
+                                        : const Color(0xFF222D3D),
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(
+                                      color: selected ? _blue : Colors.white12,
+                                      width: selected ? 1.5 : 1,
                                     ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Column(
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        width: 48,
+                                        height: 48,
+                                        alignment: Alignment.center,
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFF17352F),
+                                          borderRadius: BorderRadius.circular(12),
+                                        ),
+                                        child: const Icon(
+                                          Icons.local_offer,
+                                          color: _green,
+                                          size: 25,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              name,
+                                              style: const TextStyle(
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 14,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 4),
+                                            Text(
+                                              '$points points redeemed',
+                                              style: const TextStyle(
+                                                color: Colors.white54,
+                                                fontSize: 11,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      Column(
                                         crossAxisAlignment:
-                                            CrossAxisAlignment.start,
+                                        CrossAxisAlignment.end,
                                         children: [
                                           Text(
-                                            name,
+                                            'RM ${discount.toStringAsFixed(0)}',
                                             style: const TextStyle(
+                                              color: _green,
                                               fontWeight: FontWeight.bold,
-                                              fontSize: 14,
+                                              fontSize: 17,
                                             ),
                                           ),
-                                          const SizedBox(height: 4),
-                                          Text(
-                                            '$points points redeemed',
-                                            style: const TextStyle(
+                                          const Text(
+                                            'OFF',
+                                            style: TextStyle(
                                               color: Colors.white54,
-                                              fontSize: 11,
+                                              fontSize: 10,
                                             ),
                                           ),
                                         ],
                                       ),
-                                    ),
-                                    Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.end,
-                                      children: [
-                                        Text(
-                                          'RM ${discount.toStringAsFixed(0)}',
-                                          style: const TextStyle(
-                                            color: _green,
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 17,
-                                          ),
-                                        ),
-                                        const Text(
-                                          'OFF',
-                                          style: TextStyle(
-                                            color: Colors.white54,
-                                            fontSize: 10,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Icon(
-                                      selected
-                                          ? Icons.check_circle
-                                          : Icons.circle_outlined,
-                                      color: selected ? _blue : Colors.white38,
-                                    ),
-                                  ],
+                                      const SizedBox(width: 8),
+                                      Icon(
+                                        selected
+                                            ? Icons.check_circle
+                                            : Icons.circle_outlined,
+                                        color: selected ? _blue : Colors.white38,
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                              ),
-                            );
-                          },
+                              );
+                            },
+                          ),
                         ),
-                      ),
                     const SizedBox(height: 12),
                     SizedBox(
                       width: double.infinity,
@@ -659,263 +663,263 @@ class _CartScreenState extends State<CartScreen> {
       ),
       body: widget.cartItems.isEmpty
           ? const Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.shopping_cart_outlined,
-                    size: 80,
-                    color: Colors.white38,
-                  ),
-                  SizedBox(height: 16),
-                  Text(
-                    'Your cart is empty',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  SizedBox(height: 8),
-                  Text(
-                    'Add some products to get started.',
-                    style: TextStyle(color: Colors.white54),
-                  ),
-                ],
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.shopping_cart_outlined,
+              size: 80,
+              color: Colors.white38,
+            ),
+            SizedBox(height: 16),
+            Text(
+              'Your cart is empty',
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
               ),
-            )
+            ),
+            SizedBox(height: 8),
+            Text(
+              'Add some products to get started.',
+              style: TextStyle(color: Colors.white54),
+            ),
+          ],
+        ),
+      )
           : Column(
+        children: [
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.all(16),
               children: [
-                Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.all(16),
-                    children: [
-                      ...List.generate(widget.cartItems.length, (index) {
-                        final item = widget.cartItems[index];
-                        final product = item['product'] as Map<String, dynamic>;
-                        final quantity = (item['quantity'] as num).toInt();
-                        final stock = (product['stock'] as num?)?.toInt() ?? 0;
-                        final price =
-                            (product['price'] as num?)?.toDouble() ?? 0;
+                ...List.generate(widget.cartItems.length, (index) {
+                  final item = widget.cartItems[index];
+                  final product = item['product'] as JsonMap;
+                  final quantity = (item['quantity'] as num).toInt();
+                  final stock = (product['stock'] as num?)?.toInt() ?? 0;
+                  final price =
+                      (product['price'] as num?)?.toDouble() ?? 0;
 
-                        return Container(
-                          margin: const EdgeInsets.only(bottom: 14),
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: _cardColor,
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: Row(
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 14),
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: _cardColor,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: 90,
+                          height: 90,
+                          child: buildProductImage(product),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              SizedBox(
-                                width: 90,
-                                height: 90,
-                                child: buildProductImage(product),
-                              ),
-                              const SizedBox(width: 14),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      product['brand']?.toString() ??
-                                          'Unknown Brand',
-                                      style: const TextStyle(
-                                        color: Colors.white54,
-                                        fontSize: 12,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      product['name']?.toString() ??
-                                          'Unnamed Product',
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 14,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 8),
-                                    Text(
-                                      'RM ${price.toStringAsFixed(2)}',
-                                      style: const TextStyle(
-                                        color: _blue,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                    Row(
-                                      children: [
-                                        IconButton(
-                                          onPressed:
-                                              _checkingOut || quantity <= 1
-                                                  ? null
-                                                  : () {
-                                                      setState(() {
-                                                        item['quantity'] =
-                                                            quantity - 1;
-                                                      });
-                                                    },
-                                          icon: const Icon(Icons.remove),
-                                          iconSize: 18,
-                                          visualDensity: VisualDensity.compact,
-                                        ),
-                                        Text(
-                                          '$quantity',
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                        ),
-                                        IconButton(
-                                          onPressed:
-                                              _checkingOut || quantity >= stock
-                                                  ? null
-                                                  : () {
-                                                      setState(() {
-                                                        item['quantity'] =
-                                                            quantity + 1;
-                                                      });
-                                                    },
-                                          icon: const Icon(Icons.add),
-                                          iconSize: 18,
-                                          visualDensity: VisualDensity.compact,
-                                        ),
-                                        const Spacer(),
-                                        IconButton(
-                                          onPressed: _checkingOut
-                                              ? null
-                                              : () => _confirmRemoveItem(
-                                            index,
-                                            product['name']
-                                                ?.toString() ??
-                                                'this product',
-                                          ),
-                                          icon: const Icon(
-                                            Icons.delete_outline,
-                                            color: Colors.redAccent,
-                                          ),
-                                          tooltip: 'Remove from cart',
-                                        ),
-                                      ],
-                                    ),
-                                  ],
+                              Text(
+                                product['brand']?.toString() ??
+                                    'Unknown Brand',
+                                style: const TextStyle(
+                                  color: Colors.white54,
+                                  fontSize: 12,
                                 ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                product['name']?.toString() ??
+                                    'Unnamed Product',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                'RM ${price.toStringAsFixed(2)}',
+                                style: const TextStyle(
+                                  color: _blue,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              Row(
+                                children: [
+                                  IconButton(
+                                    onPressed:
+                                    _checkingOut || quantity <= 1
+                                        ? null
+                                        : () {
+                                      setState(() {
+                                        item['quantity'] =
+                                            quantity - 1;
+                                      });
+                                      widget.onCartUpdated
+                                          ?.call();
+                                    },
+                                    icon: const Icon(Icons.remove),
+                                    iconSize: 18,
+                                    visualDensity: VisualDensity.compact,
+                                  ),
+                                  Text(
+                                    '$quantity',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  IconButton(
+                                    onPressed:
+                                    _checkingOut || quantity >= stock
+                                        ? null
+                                        : () {
+                                      setState(() {
+                                        item['quantity'] =
+                                            quantity + 1;
+                                      });
+                                      widget.onCartUpdated
+                                          ?.call();
+                                    },
+                                    icon: const Icon(Icons.add),
+                                    iconSize: 18,
+                                    visualDensity: VisualDensity.compact,
+                                  ),
+                                  const Spacer(),
+                                  IconButton(
+                                    onPressed: _checkingOut
+                                        ? null
+                                        : () => _confirmRemoveItem(
+                                      index,
+                                      product['name']
+                                          ?.toString() ??
+                                          'this product',
+                                    ),
+                                    icon: const Icon(
+                                      Icons.delete_outline,
+                                      color: Colors.redAccent,
+                                    ),
+                                    tooltip: 'Remove from cart',
+                                  ),
+                                ],
                               ),
                             ],
                           ),
-                        );
-                      }),
-                      _buildVoucherSection(),
-                    ],
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: const BoxDecoration(
-                    color: _cardColor,
-                  ),
-                  child: Column(
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text(
-                            'Subtotal',
-                            style: TextStyle(color: Colors.white70),
-                          ),
-                          Text('RM ${cartTotal.toStringAsFixed(2)}'),
-                        ],
-                      ),
-                      if (_selectedVoucherId != null) ...[
-                        const SizedBox(height: 8),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            const Text(
-                              'Voucher Discount',
-                              style: TextStyle(color: _green),
-                            ),
-                            Text(
-                              '- RM ${_selectedDiscount.clamp(0, cartTotal).toStringAsFixed(2)}',
-                              style: const TextStyle(color: _green),
-                            ),
-                          ],
                         ),
                       ],
-                      const Divider(height: 24, color: Colors.white24),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text(
-                            'Total',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          Text(
-                            'RM ${finalTotal.toStringAsFixed(2)}',
-                            style: const TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.bold,
-                              color: _blue,
-                            ),
-                          ),
-                        ],
+                    ),
+                  );
+                }),
+                _buildVoucherSection(),
+              ],
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: const BoxDecoration(
+              color: _cardColor,
+            ),
+            child: Column(
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Subtotal',
+                      style: TextStyle(color: Colors.white70),
+                    ),
+                    Text('RM ${cartTotal.toStringAsFixed(2)}'),
+                  ],
+                ),
+                if (_selectedVoucherId != null) ...[
+                  const SizedBox(height: 8),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'Voucher Discount',
+                        style: TextStyle(color: _green),
                       ),
-                      const SizedBox(height: 16),
-                      SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton(
-                          onPressed: _checkingOut
-                              ? null
-                              : () async {
-                                  setState(() {
-                                    _checkingOut = true;
-                                  });
-
-                                  try {
-                                    await widget.onCheckout(
-                                      discount: _selectedDiscount
-                                          .clamp(0, cartTotal)
-                                          .toDouble(),
-                                      voucherId: _selectedVoucherId,
-                                    );
-                                  } finally {
-                                    if (mounted) {
-                                      setState(() {
-                                        _checkingOut = false;
-                                      });
-                                    }
-                                  }
-                                },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: _blue,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(
-                              vertical: 16,
-                            ),
-                          ),
-                          child: _checkingOut
-                              ? const SizedBox(
-                                  height: 20,
-                                  width: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2.5,
-                                    color: Colors.white,
-                                  ),
-                                )
-                              : const Text(
-                                  'Checkout',
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                        ),
+                      Text(
+                        '- RM ${_selectedDiscount.clamp(0, cartTotal).toStringAsFixed(2)}',
+                        style: const TextStyle(color: _green),
                       ),
                     ],
+                  ),
+                ],
+                const Divider(height: 24, color: Colors.white24),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Total',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    Text(
+                      'RM ${finalTotal.toStringAsFixed(2)}',
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: _blue,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: _checkingOut
+                        ? null
+                        : () async {
+                      setState(() {
+                        _checkingOut = true;
+                      });
+
+                      try {
+                        await widget.onCheckout(
+                          discount: _selectedDiscount,
+                          voucherId: _selectedVoucherId,
+                        );
+                      } finally {
+                        if (mounted) {
+                          setState(() {
+                            _checkingOut = false;
+                          });
+                        }
+                      }
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: _blue,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                    ),
+                    child: _checkingOut
+                        ? const SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.5,
+                        color: Colors.white,
+                      ),
+                    )
+                        : const Text(
+                      'Checkout',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                   ),
                 ),
               ],
             ),
+          ),
+        ],
+      ),
     );
   }
 }

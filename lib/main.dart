@@ -862,10 +862,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   onAddToCart: addToCart,
                 )
               : selectedIndex == 2
-                  ? CartScreen(
-                      cartItems: cartItems,
-                      onCheckout: checkout,
-                    )
+              ? CartScreen(
+            cartItems: cartItems,
+            onCheckout: checkout,
+            onCartUpdated: () => setState(() {}),
+          )
                   : selectedIndex == 3
                       ? const OrderHistoryScreen()
                       : selectedIndex == 4
