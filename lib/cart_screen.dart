@@ -78,6 +78,46 @@ class _CartScreenState extends State<CartScreen> {
     });
   }
 
+  Future<void> _confirmRemoveItem(int index, String productName) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: _cardColor,
+        title: const Text(
+          'Remove Item',
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        ),
+        content: Text(
+          'Remove "$productName" from your cart?',
+          style: const TextStyle(color: Colors.white70),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text(
+              'Remove',
+              style: TextStyle(color: Colors.redAccent),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm != true || !mounted) return;
+
+    setState(() {
+      widget.cartItems.removeAt(index);
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('"$productName" removed from cart.')),
+    );
+  }
+
   Widget buildProductImage(Map<String, dynamic> product) {
     final imageUrl = product['imageUrl']?.toString() ?? '';
     final oldImage = product['image']?.toString() ?? '';
@@ -741,12 +781,12 @@ class _CartScreenState extends State<CartScreen> {
                                         IconButton(
                                           onPressed: _checkingOut
                                               ? null
-                                              : () {
-                                                  setState(() {
-                                                    widget.cartItems
-                                                        .removeAt(index);
-                                                  });
-                                                },
+                                              : () => _confirmRemoveItem(
+                                            index,
+                                            product['name']
+                                                ?.toString() ??
+                                                'this product',
+                                          ),
                                           icon: const Icon(
                                             Icons.delete_outline,
                                             color: Colors.redAccent,
