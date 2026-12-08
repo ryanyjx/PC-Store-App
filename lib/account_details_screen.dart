@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 class AccountDetailsScreen extends StatefulWidget {
   const AccountDetailsScreen({super.key});
@@ -15,6 +16,39 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
   final TextEditingController nameController = TextEditingController();
   final TextEditingController emailController = TextEditingController();
   final TextEditingController passwordController = TextEditingController();
+
+  String? phoneNumber;
+
+  @override
+  void initState() {
+    super.initState();
+    loadPhoneNumber();
+  }
+
+  Future<void> loadPhoneNumber() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+
+    try {
+      final doc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .get();
+
+      if (!mounted) return;
+
+      setState(() {
+        phoneNumber = doc.data()?['phoneNumber'] ?? user.phoneNumber;
+      });
+    } catch (e) {
+      debugPrint('Unable to load phone number: $e');
+      if (mounted) {
+        setState(() {
+          phoneNumber = user.phoneNumber;
+        });
+      }
+    }
+  }
 
   Widget accountField({
     required String label,
@@ -267,9 +301,7 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
   }
 
   Future<void> editPhoneNumber() async {
-    final phoneController = TextEditingController(
-      text: FirebaseAuth.instance.currentUser?.phoneNumber ?? '',
-    );
+    String enteredPhone = phoneNumber ?? '';
 
     final result = await showDialog<bool>(
       context: context,
@@ -280,13 +312,18 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
             'Change Phone Number',
             style: TextStyle(color: Colors.white),
           ),
-          content: TextField(
-            controller: phoneController,
+          content: TextFormField(
+            initialValue: enteredPhone,
             keyboardType: TextInputType.phone,
             style: const TextStyle(color: Colors.white),
+            onChanged: (value) {
+              enteredPhone = value;
+            },
             decoration: const InputDecoration(
               labelText: 'Phone Number',
               labelStyle: TextStyle(color: Colors.white70),
+              hintText: 'e.g. 0123456789',
+              hintStyle: TextStyle(color: Colors.white38),
             ),
           ),
           actions: [
@@ -296,37 +333,27 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
             ),
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, true),
-              child: Text('Continue', style: TextStyle(color: blue)),
+              child: Text('Save', style: TextStyle(color: blue)),
             ),
           ],
         );
       },
     );
 
-    String phone = phoneController.text.trim();
+    if (result != true || !mounted) return;
 
-// Remove spaces, dashes and brackets.
-    phone = phone.replaceAll(RegExp(r'[\s()-]'), '');
+    enteredPhone = enteredPhone.trim();
 
-// Automatically convert Malaysian numbers.
-    if (phone.startsWith('0')) {
-      phone = '+60${phone.substring(1)}';
-    } else if (phone.startsWith('60')) {
-      phone = '+$phone';
-    } else if (!phone.startsWith('+')) {
-      phone = '+60$phone';
+    if (enteredPhone.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please enter a phone number.'),
+        ),
+      );
+      return;
     }
 
-    await Future.delayed(const Duration(milliseconds: 300));
-
-    phoneController.dispose();
-
-    if (result != true) return;
-
-    String formattedPhone = phone.replaceAll(
-      RegExp(r'[\s()-]'),
-      '',
-    );
+    String formattedPhone = enteredPhone.replaceAll(RegExp(r'[\s()-]'), '');
 
     if (formattedPhone.startsWith('0')) {
       formattedPhone = '+60${formattedPhone.substring(1)}';
@@ -337,108 +364,36 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
     }
 
     try {
-      await FirebaseAuth.instance.verifyPhoneNumber(
-        phoneNumber: formattedPhone,
-        verificationCompleted: (PhoneAuthCredential credential) async {
-          await FirebaseAuth.instance.currentUser
-              ?.updatePhoneNumber(credential);
+      final user = FirebaseAuth.instance.currentUser;
 
-          await FirebaseAuth.instance.currentUser?.reload();
-
-          if (mounted) setState(() {});
-        },
-        verificationFailed: (FirebaseAuthException e) {
-          debugPrint('PHONE AUTH ERROR: ${e.code}');
-          debugPrint('PHONE AUTH MESSAGE: ${e.message}');
-
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                  content: Text(e.message ?? 'Phone verification failed.')),
-            );
-          }
-        },
-        codeSent: (String verificationId, int? resendToken) async {
-          final codeController = TextEditingController();
-
-          final codeResult = await showDialog<bool>(
-            context: context,
-            builder: (dialogContext) {
-              return AlertDialog(
-                backgroundColor: cardColor,
-                title: const Text(
-                  'Enter Verification Code',
-                  style: TextStyle(color: Colors.white),
-                ),
-                content: TextField(
-                  controller: codeController,
-                  keyboardType: TextInputType.number,
-                  style: const TextStyle(color: Colors.white),
-                  decoration: const InputDecoration(
-                    labelText: '6-digit code',
-                    labelStyle: TextStyle(color: Colors.white70),
-                  ),
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(dialogContext, false),
-                    child: const Text('Cancel'),
-                  ),
-                  TextButton(
-                    onPressed: () => Navigator.pop(dialogContext, true),
-                    child: Text('Verify', style: TextStyle(color: blue)),
-                  ),
-                ],
-              );
-            },
-          );
-
-          final code = codeController.text.trim();
-
-          await Future.delayed(const Duration(milliseconds: 300));
-
-          codeController.dispose();
-
-          if (codeResult != true) return;
-
-          try {
-            final credential = PhoneAuthProvider.credential(
-              verificationId: verificationId,
-              smsCode: code,
-            );
-
-            await FirebaseAuth.instance.currentUser
-                ?.updatePhoneNumber(credential);
-
-            await FirebaseAuth.instance.currentUser?.reload();
-
-            if (mounted) {
-              setState(() {});
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Phone number updated successfully!'),
-                ),
-              );
-            }
-          } on FirebaseAuthException catch (e) {
-            if (mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(e.message ?? 'Invalid verification code.'),
-                ),
-              );
-            }
-          }
-        },
-        codeAutoRetrievalTimeout: (String verificationId) {},
-      );
-    } on FirebaseAuthException catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text(e.message ?? 'Unable to verify phone number.')),
-        );
+      if (user == null) {
+        throw Exception('Please sign in again.');
       }
+
+      await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
+        'phoneNumber': formattedPhone,
+      }, SetOptions(merge: true));
+
+      if (!mounted) return;
+
+      setState(() {
+        phoneNumber = formattedPhone;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Phone number updated successfully!'),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Unable to update phone number: $e'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
     }
   }
 
@@ -687,7 +642,7 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
                   ),
                   accountField(
                     label: 'Phone Number',
-                    value: user?.phoneNumber ?? 'Not provided',
+                    value: phoneNumber ?? 'Not provided',
                     icon: Icons.phone_outlined,
                     editable: true,
                   ),
