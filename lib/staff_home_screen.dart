@@ -8,6 +8,7 @@ import 'services/cloudinary_service.dart';
 import 'services/google_auth_service.dart';
 import 'staff_suppliers_screen.dart';
 import 'staff_orders_screen.dart';
+import 'staff_sales_report_screen.dart';
 
 // ======================================================
 // CATEGORY AND BRAND OPTIONS
@@ -103,6 +104,7 @@ class _StaffHomeScreenState extends State<StaffHomeScreen> {
   final List<String> pageTitles = [
     'Manage Products',
     'Manage Orders',
+    'Sales Report',
     'Manage Suppliers',
     'Manage Users',
   ];
@@ -355,8 +357,10 @@ class _StaffHomeScreenState extends State<StaffHomeScreen> {
           : selectedIndex == 1
               ? const StaffOrdersScreen()
               : selectedIndex == 2
-                  ? const StaffSuppliersScreen(embedded: true)
-                  : _buildUsersPage(),
+                  ? const StaffSalesReportScreen()
+                  : selectedIndex == 3
+                      ? const StaffSuppliersScreen(embedded: true)
+                      : _buildUsersPage(),
 
       // ==================================================
       // BOTTOM NAVIGATION
@@ -385,6 +389,10 @@ class _StaffHomeScreenState extends State<StaffHomeScreen> {
           BottomNavigationBarItem(
             icon: Icon(Icons.receipt_long_outlined),
             label: 'Orders',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.bar_chart_outlined),
+            label: 'Reports',
           ),
           BottomNavigationBarItem(
             icon: Icon(Icons.local_shipping_outlined),
