@@ -14,6 +14,7 @@ class _AuthScreenState extends State<AuthScreen> {
 
   final _firstNameController = TextEditingController();
   final _lastNameController = TextEditingController();
+  final _phoneController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
 
@@ -30,9 +31,28 @@ class _AuthScreenState extends State<AuthScreen> {
   void dispose() {
     _firstNameController.dispose();
     _lastNameController.dispose();
+    _phoneController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
+  }
+
+  String normalizePhoneNumber(String phone) {
+    final cleaned = phone.replaceAll(RegExp(r'[\s()-]'), '');
+
+    if (cleaned.startsWith('+60')) {
+      return cleaned;
+    }
+
+    if (cleaned.startsWith('60')) {
+      return '+$cleaned';
+    }
+
+    if (cleaned.startsWith('0')) {
+      return '+60${cleaned.substring(1)}';
+    }
+
+    return '+60$cleaned';
   }
 
   Future<void> authenticate() async {
@@ -93,11 +113,14 @@ class _AuthScreenState extends State<AuthScreen> {
 
         await user.updateDisplayName(fullName);
 
-// Create the customer's Firestore document.
+        // Create the customer's Firestore document.
         await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
           'uid': user.uid,
           'fullName': fullName,
           'email': user.email,
+          'phoneNumber': normalizePhoneNumber(
+            _phoneController.text.trim(),
+          ),
           'role': 'customer',
           'createdAt': FieldValue.serverTimestamp(),
         });
@@ -248,6 +271,14 @@ class _AuthScreenState extends State<AuthScreen> {
           return 'Please enter a valid email';
         }
 
+        if (keyboardType == TextInputType.phone) {
+          final phone = value.trim().replaceAll(RegExp(r'[\s()-]'), '');
+
+          if (!RegExp(r'^(?:\+?60|0)1[0-9]{7,9}$').hasMatch(phone)) {
+            return 'Please enter a valid Malaysian phone number';
+          }
+        }
+
         if (password && value.length < 6) {
           return 'Password must be at least 6 characters';
         }
@@ -369,6 +400,7 @@ class _AuthScreenState extends State<AuthScreen> {
       _formKey.currentState?.reset();
       _firstNameController.clear();
       _lastNameController.clear();
+      _phoneController.clear();
       _emailController.clear();
       _passwordController.clear();
     });
@@ -547,6 +579,13 @@ class _AuthScreenState extends State<AuthScreen> {
                                   _lastNameController,
                                 ),
                               ],
+                            ),
+                            const SizedBox(height: 18),
+                            buildField(
+                              hint: 'Phone Number',
+                              controller: _phoneController,
+                              icon: Icons.phone_outlined,
+                              keyboardType: TextInputType.phone,
                             ),
                             const SizedBox(height: 18),
                             buildField(

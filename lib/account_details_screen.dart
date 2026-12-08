@@ -18,6 +18,7 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
   final TextEditingController passwordController = TextEditingController();
 
   String? phoneNumber;
+  bool isLoadingPhone = true;
 
   @override
   void initState() {
@@ -25,9 +26,18 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
     loadPhoneNumber();
   }
 
+  // Load phone number from Firestore
   Future<void> loadPhoneNumber() async {
     final user = FirebaseAuth.instance.currentUser;
-    if (user == null) return;
+
+    if (user == null) {
+      if (mounted) {
+        setState(() {
+          isLoadingPhone = false;
+        });
+      }
+      return;
+    }
 
     try {
       final doc = await FirebaseFirestore.instance
@@ -35,18 +45,23 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
           .doc(user.uid)
           .get();
 
+      final data = doc.data();
+
       if (!mounted) return;
 
       setState(() {
-        phoneNumber = doc.data()?['phoneNumber'] ?? user.phoneNumber;
+        phoneNumber = data?['phoneNumber']?.toString() ?? user.phoneNumber;
+        isLoadingPhone = false;
       });
     } catch (e) {
       debugPrint('Unable to load phone number: $e');
-      if (mounted) {
-        setState(() {
-          phoneNumber = user.phoneNumber;
-        });
-      }
+
+      if (!mounted) return;
+
+      setState(() {
+        phoneNumber = user.phoneNumber;
+        isLoadingPhone = false;
+      });
     }
   }
 
@@ -107,12 +122,13 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
     );
   }
 
+  // Update full name
   Future<void> editFullName() async {
     nameController.text = FirebaseAuth.instance.currentUser?.displayName ?? '';
 
     final newName = await showDialog<String>(
       context: context,
-      builder: (context) {
+      builder: (dialogContext) {
         return AlertDialog(
           backgroundColor: cardColor,
           title: const Text(
@@ -129,12 +145,15 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context),
+              onPressed: () => Navigator.pop(dialogContext),
               child: const Text('Cancel'),
             ),
             TextButton(
               onPressed: () {
-                Navigator.pop(context, nameController.text.trim());
+                Navigator.pop(
+                  dialogContext,
+                  nameController.text.trim(),
+                );
               },
               child: Text('Save', style: TextStyle(color: blue)),
             ),
@@ -146,26 +165,41 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
     if (newName == null || newName.isEmpty) return;
 
     try {
-      await FirebaseAuth.instance.currentUser?.updateDisplayName(newName);
+      final user = FirebaseAuth.instance.currentUser;
 
-      await FirebaseAuth.instance.currentUser?.reload();
+      if (user == null) return;
 
-      if (mounted) {
-        setState(() {});
+      await user.updateDisplayName(newName);
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Name updated successfully!')),
-        );
-      }
+      // Keep the Firestore fullName field updated as well.
+      await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
+        'fullName': newName,
+      }, SetOptions(merge: true));
+
+      await user.reload();
+
+      if (!mounted) return;
+
+      setState(() {});
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Name updated successfully!'),
+        ),
+      );
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Unable to update name: $e')),
-        );
-      }
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Unable to update name: $e'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
     }
   }
 
+  // Change email address
   Future<void> editEmail() async {
     emailController.clear();
     passwordController.clear();
@@ -217,7 +251,7 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
       },
     );
 
-    if (result != true) return;
+    if (result != true || !mounted) return;
 
     final newEmail = emailController.text.trim();
     final password = passwordController.text.trim();
@@ -244,21 +278,19 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
       );
 
       await currentUser.reauthenticateWithCredential(credential);
-
       await currentUser.verifyBeforeUpdateEmail(newEmail);
-      await FirebaseAuth.instance.currentUser?.reload();
 
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Verification link sent to $newEmail. '
-              'Your old email remains active until verification.',
-            ),
-            duration: const Duration(seconds: 6),
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Verification link sent to $newEmail. '
+            'Your old email remains active until verification.',
           ),
-        );
-      }
+          duration: const Duration(seconds: 6),
+        ),
+      );
     } on FirebaseAuthException catch (e) {
       String message;
 
@@ -280,26 +312,46 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
           message = 'Unable to change email: ${e.message ?? e.code}';
       }
 
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(message),
-            backgroundColor: Colors.redAccent,
-          ),
-        );
-      }
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Something went wrong: $e'),
-            backgroundColor: Colors.redAccent,
-          ),
-        );
-      }
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Something went wrong: $e'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
     }
   }
 
+  // Format Malaysian phone number
+  String normalizePhoneNumber(String phone) {
+    String formatted = phone.replaceAll(RegExp(r'[\s()-]'), '');
+
+    if (formatted.startsWith('+60')) {
+      return formatted;
+    }
+
+    if (formatted.startsWith('60')) {
+      return '+$formatted';
+    }
+
+    if (formatted.startsWith('0')) {
+      return '+60${formatted.substring(1)}';
+    }
+
+    return '+60$formatted';
+  }
+
+  // Update phone number
   Future<void> editPhoneNumber() async {
     String enteredPhone = phoneNumber ?? '';
 
@@ -342,9 +394,9 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
 
     if (result != true || !mounted) return;
 
-    enteredPhone = enteredPhone.trim();
+    final cleanedPhone = enteredPhone.trim();
 
-    if (enteredPhone.isEmpty) {
+    if (cleanedPhone.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Please enter a phone number.'),
@@ -353,14 +405,18 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
       return;
     }
 
-    String formattedPhone = enteredPhone.replaceAll(RegExp(r'[\s()-]'), '');
+    final formattedPhone = normalizePhoneNumber(cleanedPhone);
 
-    if (formattedPhone.startsWith('0')) {
-      formattedPhone = '+60${formattedPhone.substring(1)}';
-    } else if (formattedPhone.startsWith('60')) {
-      formattedPhone = '+$formattedPhone';
-    } else if (!formattedPhone.startsWith('+')) {
-      formattedPhone = '+60$formattedPhone';
+    // Validate Malaysian mobile number.
+    if (!RegExp(r'^\+601[0-9]{7,9}$').hasMatch(formattedPhone)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Please enter a valid Malaysian mobile number.',
+          ),
+        ),
+      );
+      return;
     }
 
     try {
@@ -397,6 +453,7 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
     }
   }
 
+  // Change password
   Future<void> changePassword() async {
     final currentPasswordController = TextEditingController();
     final newPasswordController = TextEditingController();
@@ -469,7 +526,7 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
     newPasswordController.dispose();
     confirmPasswordController.dispose();
 
-    if (result != true) return;
+    if (result != true || !mounted) return;
 
     if (currentPassword.isEmpty ||
         newPassword.length < 6 ||
@@ -477,7 +534,8 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Check your passwords. New passwords must match and contain at least 6 characters.',
+            'Check your passwords. New passwords must match '
+            'and contain at least 6 characters.',
           ),
         ),
       );
@@ -497,13 +555,13 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
       await currentUser.reauthenticateWithCredential(credential);
       await currentUser.updatePassword(newPassword);
 
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Password changed successfully!'),
-          ),
-        );
-      }
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Password changed successfully!'),
+        ),
+      );
     } on FirebaseAuthException catch (e) {
       String message;
 
@@ -515,62 +573,64 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
         message = e.message ?? 'Unable to change password.';
       }
 
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(message),
-            backgroundColor: Colors.redAccent,
-          ),
-        );
-      }
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
     }
   }
 
+  // Refresh Firebase Auth and Firestore details
   Future<void> refreshAccountDetails() async {
     try {
       final currentUser = FirebaseAuth.instance.currentUser;
 
-      debugPrint('CURRENT USER: ${currentUser?.uid}');
-      debugPrint('CURRENT EMAIL: ${currentUser?.email}');
-
       if (currentUser == null) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Please sign in again.'),
-            ),
-          );
-        }
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Please sign in again.'),
+          ),
+        );
         return;
       }
 
-      final originalUid = currentUser.uid;
-
       await currentUser.reload();
 
-      final refreshedUser = FirebaseAuth.instance.currentUser;
+      await loadPhoneNumber();
 
-      if (mounted) {
-        setState(() {});
+      if (!mounted) return;
 
-        if (refreshedUser != null && refreshedUser.uid == originalUid) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                'Account refreshed! Current email: ${refreshedUser.email}',
-              ),
-            ),
-          );
-        }
-      }
+      setState(() {});
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Account details refreshed!'),
+        ),
+      );
     } on FirebaseAuthException catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(e.message ?? 'Unable to refresh account details.'),
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            e.message ?? 'Unable to refresh account details.',
           ),
-        );
-      }
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Unable to refresh account details: $e'),
+        ),
+      );
     }
   }
 
@@ -585,6 +645,7 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
   @override
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
+
     return Scaffold(
       backgroundColor: const Color(0xFF0D1117),
       appBar: AppBar(
@@ -642,7 +703,11 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
                   ),
                   accountField(
                     label: 'Phone Number',
-                    value: phoneNumber ?? 'Not provided',
+                    value: isLoadingPhone
+                        ? 'Loading...'
+                        : (phoneNumber?.isNotEmpty == true
+                            ? phoneNumber!
+                            : 'Not provided'),
                     icon: Icons.phone_outlined,
                     editable: true,
                   ),
