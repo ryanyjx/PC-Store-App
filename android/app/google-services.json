@@ -22,6 +22,14 @@
           }
         },
         {
+          "client_id": "641420727496-jav47ethlle6jivcl3i4eqhdhcbv7toa.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.pc_store",
+            "certificate_hash": "02c4a44946587e4475fbaf3a36288573df3d556a"
+          }
+        },
+        {
           "client_id": "641420727496-u3vvipfc2kiqc87nohc2romapnt35og7.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
